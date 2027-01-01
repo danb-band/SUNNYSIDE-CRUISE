@@ -2,8 +2,8 @@ import { useEffect, useMemo } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { createBrowserSupabaseClient } from "@/libs/supabase/client";
 import { songLikeKeys } from "../queries/keys";
+import { addLikeCount, setMyLike } from "../utils/setMyLike";
 import { songKeys } from "@features/song/queries/keys";
-import { Song } from "@features/song/schema";
 import { useCurrentUserId } from "@/features/user/hooks/useCurrentUserId";
 import { useOrgId } from "@/components/org/OrgProvider";
 
@@ -35,21 +35,12 @@ export const useRealtimeSongLikeSync = (songId: string) => {
 
         const isInsert = payload.eventType === "INSERT";
         const likeId = isInsert ? (nextLike?.id ?? null) : null;
-        const delta = isInsert ? 1 : -1;
 
         if (affectedUserId === userId) {
-          // 다른 탭에서의 본인 이벤트 — byUser만 동기화 (mutation이 likeCount 처리)
-          queryClient.setQueryData(songLikeKeys.byUser(orgId, songId), likeId);
+          setMyLike(queryClient, orgId, songId, likeId);
         } else if (affectedUserId !== undefined) {
           // 다른 유저의 이벤트 — likeCount만 업데이트
-          queryClient.setQueryData(
-            songKeys.detail(orgId, songId),
-            (old: Song | null | undefined) =>
-              old ? { ...old, likeCount: old.likeCount + delta } : old,
-          );
-          queryClient.setQueriesData<Song[]>({ queryKey: songKeys.lists(orgId) }, (old) =>
-            old?.map((s) => (s.id === songId ? { ...s, likeCount: s.likeCount + delta } : s)),
-          );
+          addLikeCount(queryClient, orgId, songId, isInsert ? 1 : -1);
         } else {
           // userId 미확인 (DELETE + REPLICA IDENTITY FULL 미설정) — 서버에서 재조회
           queryClient.invalidateQueries({ queryKey: songKeys.org(orgId) });

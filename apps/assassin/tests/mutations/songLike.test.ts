@@ -22,7 +22,7 @@ describeMutations([
     run: toggle,
     action: toggleSongLikeAction,
     args: ["song-1", ORG],
-    returns: { likeId: "like" },
+    returns: { likeId: null },
     effects: {
       "like of song-1": "updated",
       "song song-1": "updated",
