@@ -90,10 +90,7 @@ export const useSongForm = (props: UseSongFormProps) => {
     let result;
     if (mode === "create") {
       // Validate without userId (it's added server-side)
-      const { userId: _u, ...schemaShape } = createSongSchema.shape;
-      const formSchema = createSongSchema.pick(
-        Object.fromEntries(Object.keys(schemaShape).map((k) => [k, true])) as Record<string, true>,
-      );
+      const formSchema = createSongSchema.omit({ userId: true });
       result = formSchema.safeParse(formData);
     } else {
       result = updateSongSchema.safeParse(formData);

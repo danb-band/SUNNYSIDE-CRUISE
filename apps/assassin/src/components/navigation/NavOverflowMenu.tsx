@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { LogOut, Menu, UserPen, Youtube } from "lucide-react";
+import { LogOut, Menu, UserPen } from "lucide-react";
 import { createBrowserSupabaseClient } from "@/libs/supabase/client";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
