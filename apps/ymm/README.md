@@ -12,7 +12,7 @@ Discord 메시지로 프롬프트를 보내면, 봇이 지정한 프로젝트 �
 
 ## 사전 요구사항
 
-- [Node.js](https://nodejs.org/) v20 이상
+- [Node.js](https://nodejs.org/) v26 이상
 - [Claude Code CLI](https://docs.anthropic.com/ko/docs/claude-code) (`claude` 명령어가 PATH에 등록되어 있어야 함)
 - Codex CLI (`codex` 명령어가 PATH에 등록되어 있어야 함)
 - Discord Bot Token ([Discord Developer Portal](https://discord.com/developers/applications)에서 발급)

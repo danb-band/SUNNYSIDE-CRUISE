@@ -47,6 +47,6 @@
     "global-eslint": "workspace:^",
     "prisma": "^7.10.1",
     "tailwindcss": "^4.3.5",
-    "typescript": "^6.0.3"
+    "typescript": "^7.1.2"
   }
 }
