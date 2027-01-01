@@ -191,7 +191,10 @@ export function SeasonColumn({ season, variant = "grid" }: SeasonColumnProps) {
                 size="icon"
                 variant="ghost"
                 className="h-7 w-7 text-slate-500 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 flex-shrink-0"
-                onClick={() => setIsDeleteDialogOpen(true)}
+                onClick={() => {
+                  deleteSeason.reset();
+                  setIsDeleteDialogOpen(true);
+                }}
                 disabled={deleteSeason.isPending}
                 title="Delete season"
               >
@@ -244,6 +247,7 @@ export function SeasonColumn({ season, variant = "grid" }: SeasonColumnProps) {
         confirmLabel="삭제"
         onConfirm={() => deleteSeason.mutate({ id: season.id })}
         isConfirming={deleteSeason.isPending}
+        error={deleteSeason.isError && "시즌을 삭제하지 못했습니다. 다시 시도해주세요."}
         icon={<Trash2 className="h-4 w-4" />}
       />
     </div>
