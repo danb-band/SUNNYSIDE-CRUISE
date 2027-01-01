@@ -1,0 +1,29 @@
+name: assassin
+
+services:
+  app:
+    image: ${IMAGE:?IMAGE is required}
+    restart: unless-stopped
+    init: true
+    ports:
+      - "127.0.0.1:3000:3000" # 외부 접속은 nginx를 거친다
+    env_file:
+      - path: .env
+        format: raw
+    healthcheck:
+      # /login은 DB 없이 렌더링되므로 앱 자체의 상태만 확인한다
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/login').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 60s
+      start_interval: 2s
+    logging:
+      driver: local
+      options:
+        max-size: 10m
+        max-file: "3"

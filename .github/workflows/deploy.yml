@@ -4,74 +4,107 @@ on:
   push:
     branches: [main]
 
+permissions:
+  contents: read
+
+# 배포가 겹치지 않게 하고, 진행 중인 배포는 중간에 끊지 않는다
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/danb-band/assassin:${{ github.sha }}
+
 jobs:
-  build-and-deploy:
+  build:
     runs-on: ubuntu-latest
-
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
-          node-version: '26'
-
-      - name: Install pnpm
-        run: npm install -g pnpm
-
-      - name: Install dependencies
-        run: pnpm install
-
-      - name: Create .env
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and push image
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL }}
         run: |
-          cat << EOF > apps/assassin/.env
-          NEXT_PUBLIC_SUPABASE_URL=${{ secrets.SUPABASE_URL }}
-          NEXT_PUBLIC_SUPABASE_ANON_KEY=${{ secrets.SUPABASE_ANON_KEY }}
-          DATABASE_URL=${{ secrets.DATABASE_URL }}
-          DIRECT_URL=${{ secrets.DIRECT_URL }}
-          RESEND_API_KEY=${{ secrets.RESEND_API_KEY }}
-          RESEND_FROM_EMAIL=${{ secrets.RESEND_FROM_EMAIL }}
-          NEXT_PUBLIC_APP_URL=${{ secrets.NEXT_PUBLIC_APP_URL }}
-          EOF
+          docker build -f apps/assassin/Dockerfile -t "$IMAGE" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --build-arg NODE_VERSION="$(cat .nvmrc)" \
+            --build-arg NEXT_PUBLIC_SUPABASE_URL="$SUPABASE_URL" \
+            --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
+            --build-arg NEXT_PUBLIC_APP_URL="$APP_URL" \
+            --build-arg DEPLOYMENT_ID="$GITHUB_SHA" .
+          docker push "$IMAGE"
 
-      - name: Generate Prisma Client
-        run: pnpm assassin db:generate
-
-      - name: Build
-        run: pnpm assassin build
-
-      - name: Package build artifacts
+  # 운영 DB의 마이그레이션 이력을 맞춘 뒤 레포 변수 DB_MIGRATIONS_ENABLED=true로 켠다 (README 참고)
+  migrate:
+    needs: build
+    if: vars.DB_MIGRATIONS_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: ^2
+      - name: Apply migrations
+        working-directory: apps/assassin
+        env:
+          DB_URL: ${{ secrets.DIRECT_URL }}
         run: |
-          cd apps/assassin
-          mkdir -p deploy
+          supabase db push --db-url "$DB_URL" --dry-run
+          supabase db push --db-url "$DB_URL" --yes
 
-          cp -r .next/standalone/. deploy/
-
-          mkdir -p deploy/apps/assassin/.next/static
-          cp -r .next/static/. deploy/apps/assassin/.next/static/
-          mkdir -p deploy/apps/assassin/public
-          cp -r public/. deploy/apps/assassin/public/
-          tar -czf ../../assassin.tar.gz -C deploy .
-
-      - name: Upload bundle to EC2
-        uses: appleboy/scp-action@master
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          source: "assassin.tar.gz"
-          target: "~"
-
-      - name: Deploy & Run
-        uses: appleboy/ssh-action@master
-        with:
-          host: ${{ secrets.EC2_HOST }}
-          username: ${{ secrets.EC2_USER }}
-          key: ${{ secrets.EC2_SSH_KEY }}
-          script: |
-            rm -rf ~/SUNNYSIDE-CRUISE
-            mkdir ~/SUNNYSIDE-CRUISE
-            tar -xzf ~/assassin.tar.gz -C ~/SUNNYSIDE-CRUISE
-            cd ~/SUNNYSIDE-CRUISE/apps/assassin
-            pm2 describe assassin > /dev/null && pm2 restart assassin || pm2 start server.js --name assassin
+  deploy:
+    needs: [build, migrate]
+    if: ${{ !cancelled() && needs.build.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.migrate.result) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up SSH
+        env:
+          SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}
+          HOST: ${{ secrets.EC2_HOST }}
+          SSH_USER: ${{ secrets.EC2_USER }}
+        run: |
+          [ -n "$KNOWN_HOSTS" ] || { echo "::error::레포 변수 SSH_KNOWN_HOSTS가 없습니다"; exit 1; }
+          install -m 700 -d ~/.ssh
+          (umask 077; printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key)
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host server\n  HostName %s\n  User %s\n  IdentityFile ~/.ssh/deploy_key\n' "$HOST" "$SSH_USER" > ~/.ssh/config
+      - name: Upload deploy files
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          DIRECT_URL: ${{ secrets.DIRECT_URL }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_FROM_EMAIL: ${{ secrets.RESEND_FROM_EMAIL }}
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_APP_URL: ${{ secrets.NEXT_PUBLIC_APP_URL }}
+        run: |
+          ssh server 'mkdir -p ~/assassin'
+          scp apps/assassin/deploy/compose.yaml apps/assassin/deploy/deploy.sh server:assassin/
+          for name in DATABASE_URL DIRECT_URL RESEND_API_KEY RESEND_FROM_EMAIL \
+            NEXT_PUBLIC_SUPABASE_URL NEXT_PUBLIC_SUPABASE_ANON_KEY NEXT_PUBLIC_APP_URL; do
+            printf '%s=%s\n' "$name" "${!name}"
+          done | ssh server 'cat > ~/assassin/.env.new'
+      - name: Deploy
+        env:
+          REGISTRY_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          trap 'ssh server "docker logout ghcr.io"' EXIT
+          printf '%s' "$REGISTRY_TOKEN" | ssh server "docker login ghcr.io -u '$GITHUB_ACTOR' --password-stdin"
+          ssh server "~/assassin/deploy.sh '$IMAGE'"

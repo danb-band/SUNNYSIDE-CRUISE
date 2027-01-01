@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  assassin:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Generate types
+        env:
+          DIRECT_URL: postgresql://ci:ci@127.0.0.1:5432/ci
+        run: |
+          pnpm assassin db:generate
+          pnpm assassin exec next typegen
+      - name: Type check
+        run: pnpm assassin exec tsc --noEmit
+      - name: Lint changed files
+        working-directory: apps/assassin
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git diff -z --name-only --diff-filter=ACMR --relative "$BASE_SHA...HEAD" -- 'src/*.ts' 'src/*.tsx' next.config.ts \
+            | xargs -0 -r pnpm exec eslint
+
+  ymm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm ymm exec tsc --noEmit
+      - run: pnpm ymm test
+
+  migrations:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check migration file names
+        working-directory: apps/assassin/supabase/migrations
+        run: |
+          bad=$(ls | grep -vE '^[0-9]{14}_[a-z0-9_]+\.sql$' || true)
+          dup=$(ls | cut -c1-14 | sort | uniq -d)
+          if [ -n "$bad$dup" ]; then
+            echo "::error::파일 이름 형식 오류: [$bad] / 버전 번호 중복: [$dup]"
+            exit 1
+          fi
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Build image
+        run: |
+          docker build -f apps/assassin/Dockerfile -t assassin:ci \
+            --build-arg NODE_VERSION="$(cat .nvmrc)" \
+            --build-arg NEXT_PUBLIC_SUPABASE_URL=https://ci.invalid \
+            --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY=ci \
+            --build-arg NEXT_PUBLIC_APP_URL=http://localhost:3000 \
+            --build-arg DEPLOYMENT_ID="$GITHUB_SHA" .
+      - name: Test deploy and rollback
+        run: apps/assassin/deploy/test-deploy.sh assassin:ci
