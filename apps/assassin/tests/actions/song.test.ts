@@ -16,6 +16,7 @@ const data = {
   sortOrder: 1,
 };
 const tags = ["board-org"];
+const detailTags = [...tags, "song-detail-song"];
 
 describeActions(SongService, [
   {
@@ -35,16 +36,16 @@ describeActions(SongService, [
     tags,
   },
   {
-    name: "[현재 동작: 곡 상세 캐시 무효화 없음] updateSongAction",
+    name: "updateSongAction",
     run: () => actions.updateSongAction("song", "org", { name: "개명" }),
     calls: ["updateSong", "song", "org", { name: "개명" }, USER.id],
-    tags,
+    tags: detailTags,
   },
   {
-    name: "[현재 동작: 곡 상세 캐시 무효화 없음] softDeleteSongAction",
+    name: "softDeleteSongAction",
     run: () => actions.softDeleteSongAction("song", "org"),
     calls: ["softDeleteSong", "song", "org", USER.id],
-    tags,
+    tags: detailTags,
     returnsVoid: true,
   },
 ]);

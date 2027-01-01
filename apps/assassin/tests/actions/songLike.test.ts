@@ -14,9 +14,9 @@ describeActions(SongLikeService, [
     calls: ["getUserLikeIdForSong", "song", "org", USER.id],
   },
   {
-    name: "[현재 동작: 곡 상세 캐시 무효화 없음] toggleSongLikeAction",
+    name: "toggleSongLikeAction",
     run: () => actions.toggleSongLikeAction("song", "org"),
     calls: ["toggleLike", "song", "org", USER.id],
-    tags: ["board-org"],
+    tags: ["board-org", "song-detail-song"],
   },
 ]);

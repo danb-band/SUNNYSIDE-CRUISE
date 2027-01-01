@@ -448,7 +448,7 @@ describe("OrgService", () => {
 
       it("초대받은 사람이 거절한다", async () => {
         const { id } = await invite(EMAIL);
-        await cancel(id, ` ${EMAIL.toUpperCase()} `);
+        expect(await cancel(id, ` ${EMAIL.toUpperCase()} `)).toEqual({ orgId: mine.org.id });
         expect(await findInvitation(id)).toMatchObject({ status: "CANCELLED" });
       });
 
