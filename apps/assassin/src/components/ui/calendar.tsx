@@ -56,7 +56,7 @@ function Calendar({
           "select-none text-sm font-semibold text-slate-900 dark:text-slate-50",
           defaultClassNames.caption_label,
         ),
-        table: "w-full border-collapse",
+        month_grid: "w-full border-collapse",
         weekdays: cn("flex", defaultClassNames.weekdays),
         weekday: cn(
           "text-slate-400 dark:text-slate-500 rounded-md flex-1 font-medium text-[0.75rem] select-none",
