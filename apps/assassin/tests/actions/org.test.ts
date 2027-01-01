@@ -17,88 +17,89 @@ vi.mock("@libs/supabase/server");
 vi.mock("@libs/email/sendInviteEmail", () => ({ sendInviteEmail: vi.fn() }));
 vi.mock("@features/org/service");
 
-const AUTH_REQUIRED = "인증이 필요합니다.";
+const UNAUTHORIZED = "Unauthorized";
 
-describeActions(
-  OrgService,
-  [
-    {
-      name: "getUserOrgsAction",
-      run: () => actions.getUserOrgsAction(),
-      calls: ["getUserOrgs", USER.id],
-    },
-    {
-      name: "updateOrgAction",
-      run: () => actions.updateOrgAction("org", { name: "개명" }),
-      calls: ["updateOrg", "org", USER.id, { name: "개명" }],
-    },
-    {
-      name: "hardDeleteOrgAction",
-      run: () => actions.hardDeleteOrgAction("org"),
-      calls: ["hardDeleteOrg", "org", USER.id],
-      returnsVoid: true,
-    },
-    {
-      name: "getOrgMembersAction",
-      run: () => actions.getOrgMembersAction("org"),
-      calls: ["getOrgMembers", "org", USER.id],
-    },
-    {
-      name: "getCurrentUserOrgRoleAction",
-      run: () => actions.getCurrentUserOrgRoleAction("org"),
-      calls: ["getOrgRole", "org", USER.id],
-    },
-    {
-      name: "getPendingInvitationsAction",
-      run: () => actions.getPendingInvitationsAction("org"),
-      calls: ["getPendingInvitations", "org", USER.id],
-    },
-    {
-      name: "removeMemberAction",
-      run: () => actions.removeMemberAction("org", "target"),
-      calls: ["removeMember", "org", "target", USER.id],
-      tags: ["org-members-org"],
-      returnsVoid: true,
-    },
-    {
-      name: "leaveOrgAction",
-      run: () => actions.leaveOrgAction("org"),
-      calls: ["leaveOrg", "org", USER.id],
-      tags: ["org-members-org"],
-      returnsVoid: true,
-    },
-    {
-      name: "cancelInvitationAction",
-      run: () => actions.cancelInvitationAction("invitation", "org"),
-      calls: ["cancelInvitation", "invitation", "org", USER.id],
-      tags: ["org-members-org"],
-      returnsVoid: true,
-    },
-    {
-      name: "acceptInvitationAction",
-      run: () => actions.acceptInvitationAction("token"),
-      calls: ["acceptInvitation", "token", USER.id, USER.email],
-      result: { id: "org" },
-      tags: ["org-members-org"],
-    },
-    {
-      name: "acceptInvitationByIdAction",
-      run: () => actions.acceptInvitationByIdAction("invitation"),
-      calls: ["acceptInvitationById", "invitation", USER.id, USER.email],
-      result: { id: "org" },
-      tags: ["org-members-org"],
-    },
-    {
-      name: "cancelInvitationByInviteeAction",
-      run: () => actions.cancelInvitationByInviteeAction("invitation"),
-      calls: ["cancelInvitationByInvitee", "invitation", USER.email],
-      result: { orgId: "org" },
-      tags: ["org-members-org"],
-      returnsVoid: true,
-    },
-  ],
-  AUTH_REQUIRED,
-);
+describeActions(OrgService, [
+  {
+    name: "getOrgBySlugAction",
+    run: () => actions.getOrgBySlugAction("band"),
+    calls: ["getOrgBySlug", "band"],
+  },
+  {
+    name: "getUserOrgsAction",
+    run: () => actions.getUserOrgsAction(),
+    calls: ["getUserOrgs", USER.id],
+  },
+  {
+    name: "updateOrgAction",
+    run: () => actions.updateOrgAction("org", { name: "개명" }),
+    calls: ["updateOrg", "org", USER.id, { name: "개명" }],
+  },
+  {
+    name: "hardDeleteOrgAction",
+    run: () => actions.hardDeleteOrgAction("org"),
+    calls: ["hardDeleteOrg", "org", USER.id],
+    returnsVoid: true,
+  },
+  {
+    name: "getOrgMembersAction",
+    run: () => actions.getOrgMembersAction("org"),
+    calls: ["getOrgMembers", "org", USER.id],
+  },
+  {
+    name: "getCurrentUserOrgRoleAction",
+    run: () => actions.getCurrentUserOrgRoleAction("org"),
+    calls: ["getOrgRole", "org", USER.id],
+  },
+  {
+    name: "getPendingInvitationsAction",
+    run: () => actions.getPendingInvitationsAction("org"),
+    calls: ["getPendingInvitations", "org", USER.id],
+  },
+  {
+    name: "removeMemberAction",
+    run: () => actions.removeMemberAction("org", "target"),
+    calls: ["removeMember", "org", "target", USER.id],
+    tags: ["org-members-org"],
+    returnsVoid: true,
+  },
+  {
+    name: "leaveOrgAction",
+    run: () => actions.leaveOrgAction("org"),
+    calls: ["leaveOrg", "org", USER.id],
+    tags: ["org-members-org"],
+    returnsVoid: true,
+  },
+  {
+    name: "cancelInvitationAction",
+    run: () => actions.cancelInvitationAction("invitation", "org"),
+    calls: ["cancelInvitation", "invitation", "org", USER.id],
+    tags: ["org-members-org"],
+    returnsVoid: true,
+  },
+  {
+    name: "acceptInvitationAction",
+    run: () => actions.acceptInvitationAction("token"),
+    calls: ["acceptInvitation", "token", USER.id, USER.email],
+    result: { id: "org" },
+    tags: ["org-members-org"],
+  },
+  {
+    name: "acceptInvitationByIdAction",
+    run: () => actions.acceptInvitationByIdAction("invitation"),
+    calls: ["acceptInvitationById", "invitation", USER.id, USER.email],
+    result: { id: "org" },
+    tags: ["org-members-org"],
+  },
+  {
+    name: "cancelInvitationByInviteeAction",
+    run: () => actions.cancelInvitationByInviteeAction("invitation"),
+    calls: ["cancelInvitationByInvitee", "invitation", USER.email],
+    result: { orgId: "org" },
+    tags: ["org-members-org"],
+    returnsVoid: true,
+  },
+]);
 
 describe("OrgActions", () => {
   beforeEach(resetActionMocks);
@@ -110,7 +111,7 @@ describe("OrgActions", () => {
       () => actions.acceptInvitationByIdAction("invitation"),
       () => actions.cancelInvitationByInviteeAction("invitation"),
     ]) {
-      await expect(run()).rejects.toThrow(AUTH_REQUIRED);
+      await expect(run()).rejects.toThrow("인증이 필요합니다.");
     }
     expect(await actions.getPendingInvitationsForUserAction()).toEqual([]);
     expectNoServiceCall(OrgService);
@@ -118,13 +119,6 @@ describe("OrgActions", () => {
 
   describe("로그인 없이 호출할 수 있는 action", () => {
     beforeEach(() => signIn(null));
-
-    it("[현재 동작] getOrgBySlugAction은 밴드 정보를 반환한다", async () => {
-      const org = { id: "org" } as never;
-      vi.mocked(OrgService.getOrgBySlug).mockResolvedValue(org);
-      expect(await actions.getOrgBySlugAction("band")).toBe(org);
-      expect(OrgService.getOrgBySlug).toHaveBeenCalledWith("band");
-    });
 
     it("getInvitationInfoAction은 이메일 확인 없이 초대 정보를 조회한다", async () => {
       await actions.getInvitationInfoAction({ token: "token" });
@@ -168,7 +162,7 @@ describe("OrgActions", () => {
       signIn(null);
       expect(await actions.createOrgAction(input)).toEqual({
         success: false,
-        error: AUTH_REQUIRED,
+        error: UNAUTHORIZED,
       });
       expectNoServiceCall(OrgService);
     });
@@ -191,7 +185,7 @@ describe("OrgActions", () => {
 
     it("로그인하지 않으면 실패를 반환한다", async () => {
       signIn(null);
-      expect(await run()).toEqual({ success: false, error: AUTH_REQUIRED });
+      expect(await run()).toEqual({ success: false, error: UNAUTHORIZED });
       expectNoServiceCall(OrgService);
     });
   });
@@ -267,7 +261,7 @@ describe("OrgActions", () => {
 
     it("로그인하지 않으면 실패를 반환한다", async () => {
       signIn(null);
-      expect(await run()).toEqual({ success: false, error: AUTH_REQUIRED });
+      expect(await run()).toEqual({ success: false, error: UNAUTHORIZED });
       expectNoServiceCall(OrgService);
     });
 

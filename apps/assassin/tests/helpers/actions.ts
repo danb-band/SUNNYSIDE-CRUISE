@@ -40,11 +40,7 @@ interface ActionCase {
 }
 
 /** 실패 시 throw하는 action의 공통 규칙: 인증 → service 호출 → 캐시 무효화 */
-export function describeActions(
-  service: Service,
-  cases: ActionCase[],
-  unauthorized = "Unauthorized",
-) {
+export function describeActions(service: Service, cases: ActionCase[]) {
   describe.each(cases)(
     "$name",
     ({ run, calls: [method, ...args], tags = [], result = { id: "result" }, returnsVoid }) => {
@@ -62,7 +58,7 @@ export function describeActions(
 
       it("로그인하지 않으면 service를 호출하지 않는다", async () => {
         signIn(null);
-        await expect(run()).rejects.toThrow(unauthorized);
+        await expect(run()).rejects.toThrow("Unauthorized");
         expectNoServiceCall(service);
         expect(invalidatedTags()).toEqual([]);
       });
