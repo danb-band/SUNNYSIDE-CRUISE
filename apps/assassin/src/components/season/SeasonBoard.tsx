@@ -1,3 +1,4 @@
+import { useMemo } from "react";
 import { Season } from "@features/season/schema";
 import { SeasonColumn } from "./SeasonColumn";
 import { AddSeasonCard } from "./AddSeasonCard";
@@ -12,11 +13,16 @@ interface SeasonBoardProps {
 }
 
 export function SeasonBoard({ seasons, canCreate = false }: SeasonBoardProps) {
-  const sortedSeasons = [...seasons].sort((a, b) => Number(a.sortOrder) - Number(b.sortOrder));
+  const sortedSeasons = useMemo(
+    () => [...seasons].sort((a, b) => Number(a.sortOrder) - Number(b.sortOrder)),
+    [seasons],
+  );
+  // 렌더할 때마다 새 배열을 넘기면 Realtime 구독을 다시 맺는다
+  const seasonIds = useMemo(() => sortedSeasons.map((season) => season.id), [sortedSeasons]);
   const nextSortOrder = sortedSeasons.length;
-  useRealtimeSongsBySeasonSync(sortedSeasons.map((season) => season.id));
+  useRealtimeSongsBySeasonSync(seasonIds);
   const { sensors, activeSong, handleDragStart, handleDragCancel, handleDragEnd } = useSongDragDrop(
-    { seasonIds: sortedSeasons.map((season) => season.id) },
+    { seasonIds },
   );
 
   return (
