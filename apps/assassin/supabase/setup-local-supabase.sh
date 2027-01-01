@@ -23,7 +23,8 @@ if [ ! -f "config.toml" ]; then
   supabase init
 fi
 
-# Start local Supabase
+# Start local Supabase. 마이그레이션에 필요한 테이블을 Prisma가 만들기 전이므로 자동 적용을 끄고 아래에서 직접 적용한다
+export SUPABASE_DB_MIGRATIONS_ENABLED=false
 if [[ "$docker_endpoint" == *"/.colima/"* ]]; then
   echo "Detected Colima Docker socket. Starting Supabase with '-x vector' to avoid docker.sock mount issue."
   supabase start -x vector
@@ -110,7 +111,7 @@ for migration in "$SCRIPT_DIR/migrations"/*.sql; do
 done
 
 # Apply Prisma schema (explicitly use local DB URL so prisma.config.ts doesn't fall back to remote)
-DATABASE_URL="$local_db_url" DIRECT_URL="$local_db_url" pnpm exec prisma db push
+(cd "$SCRIPT_DIR/.." && DATABASE_URL="$local_db_url" DIRECT_URL="$local_db_url" pnpm exec prisma db push)
 
 # Ensure realtime publication + replica identity for core tables
 cat <<'SQL' | docker exec -i "$db_container" psql -U postgres -d postgres
