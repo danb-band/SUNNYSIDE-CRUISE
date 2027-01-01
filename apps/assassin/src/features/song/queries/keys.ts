@@ -1,6 +1,7 @@
 export const songKeys = {
-  byOrg: (orgId: string) => ["songs", "list", { orgId }] as const,
-  bySeason: (orgId: string, seasonId: string) =>
-    ["songs", "bySeason", { orgId, seasonId }] as const,
-  detail: (orgId: string, id: string) => ["songs", "detail", { orgId, id }] as const,
+  all: ["songs"] as const,
+  org: (orgId: string) => [...songKeys.all, { orgId }] as const,
+  lists: (orgId: string) => [...songKeys.org(orgId), "bySeason"] as const,
+  bySeason: (orgId: string, seasonId: string) => [...songKeys.lists(orgId), { seasonId }] as const,
+  detail: (orgId: string, id: string) => [...songKeys.org(orgId), "detail", { id }] as const,
 };
