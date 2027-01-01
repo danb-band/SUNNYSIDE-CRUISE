@@ -30,7 +30,8 @@ it("다시 그려도 시즌이 그대로면 구독을 유지하고, 시즌이 �
   const [first] = subscribed;
   expect(first).toBeDefined();
 
-  rerender(board(seasons, true));
+  // 상위 컴포넌트는 렌더할 때마다 새 배열을 넘긴다.
+  rerender(board([...seasons], true));
   expect(subscribed[0]).toBe(first);
 
   rerender(board([...seasons, season("season-2")], true));
