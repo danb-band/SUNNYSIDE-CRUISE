@@ -26,10 +26,17 @@ describe("calendar schema", () => {
     ).toEqual(["endDate", "location", "startDate", "title"]);
   });
 
-  it("[현재 동작] 종료가 시작보다 빨라도 통과한다", () => {
+  it("생성할 때 종료가 시작보다 빠르면 거부하고, 같으면 통과한다", () => {
     const reversed = { ...input, startDate: input.endDate, endDate: input.startDate };
-    expect(invalidFields(createCalendarEventSchema, reversed)).toEqual([]);
-    expect(invalidFields(updateCalendarEventSchema, reversed)).toEqual([]);
+    expect(invalidFields(createCalendarEventSchema, reversed)).toEqual(["endDate"]);
+    expect(
+      invalidFields(createCalendarEventSchema, { ...input, endDate: input.startDate }),
+    ).toEqual([]);
+  });
+
+  it("이미 저장된 역전된 일정은 읽을 수 있다", () => {
+    const reversed = { ...input, startDate: input.endDate, endDate: input.startDate };
+    expect(invalidFields(calendarEventSchema, { ...reversed, ...dbFields })).toEqual([]);
   });
 
   it("수정은 일부 필드만 받는다", () => {

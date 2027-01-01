@@ -91,15 +91,34 @@ describe("CalendarEventService", () => {
       expect(await idsInMonth(2026, 4)).toEqual([spanning.id]);
     });
 
-    // 월의 경계를 서버 시간대로 계산한다. 배포 이미지에는 시간대 설정이 없어 UTC다.
-    it("[현재 동작] UTC 서버에서는 한국 시간 1일 오전 9시 전에 끝나는 일정이 전달에 포함된다", async () => {
-      vi.stubEnv("TZ", "UTC");
-      const event = await createEvent(mine.org.id, {
-        startDate: new Date("2026-07-01T07:00:00+09:00"),
-        endDate: new Date("2026-07-01T08:00:00+09:00"),
+    it.each(["UTC", "Asia/Seoul", "America/New_York"])(
+      "서버 시간대가 %s여도 월의 경계는 한국 시간이다",
+      async (timeZone) => {
+        vi.stubEnv("TZ", timeZone);
+        const firstDay = await createEvent(mine.org.id, {
+          startDate: new Date("2026-07-01T07:00:00+09:00"),
+          endDate: new Date("2026-07-01T08:00:00+09:00"),
+        });
+        const lastDay = await createEvent(mine.org.id, {
+          startDate: new Date("2026-12-31T22:00:00+09:00"),
+          endDate: new Date("2026-12-31T23:59:00+09:00"),
+        });
+        expect(await idsInMonth(2026, 6)).toEqual([]);
+        expect(await idsInMonth(2026, 7)).toEqual([firstDay.id]);
+        expect(await idsInMonth(2026, 12)).toEqual([lastDay.id]);
+        expect(await idsInMonth(2027, 1)).toEqual([]);
+      },
+    );
+
+    it("이미 저장된 역전된 일정이 있어도 목록을 조회할 수 있다", async () => {
+      const reversed = await createEvent(mine.org.id, {
+        startDate: new Date("2026-03-20T12:00:00.000Z"),
+        endDate: new Date("2026-03-20T10:00:00.000Z"),
       });
-      expect(await idsInMonth(2026, 7)).toEqual([]);
-      expect(await idsInMonth(2026, 6)).toEqual([event.id]);
+      const expected = [mine.event.id, reversed.id];
+      const all = await CalendarEventService.getAllCalendarEvents(mine.org.id, member.id);
+      expect(all.map((event) => event.id)).toEqual(expected);
+      expect(await idsInMonth(2026, 3)).toEqual(expected);
     });
   });
 
@@ -113,22 +132,13 @@ describe("CalendarEventService", () => {
       expect(await findEvent(event.id)).toMatchObject({ ...input, orgId: mine.org.id });
     });
 
-    // #201
-    it("[현재 동작] 종료가 시작보다 빠른 일정도 만들 수 있다", async () => {
-      await expect(
-        create({ ...input, startDate: input.endDate, endDate: input.startDate }),
-      ).resolves.toMatchObject({ startDate: input.endDate, endDate: input.startDate });
-    });
-
-    it("[현재 동작] 빈 제목은 저장된 뒤에야 실패하고, 이후 일정 목록 전체가 실패한다", async () => {
-      await expect(create({ ...input, title: "" })).rejects.toThrow(
-        "Invalid calendar event response from DB",
-      );
-      expect(await prisma.calendarEvent.count({ where: { title: "" } })).toBe(1);
-      await expect(
-        CalendarEventService.getAllCalendarEvents(mine.org.id, member.id),
-      ).rejects.toThrow("Invalid calendar event responses from DB");
-      await expect(idsInMonth(2026, 8)).rejects.toThrow("Invalid calendar event responses from DB");
+    it("빈 제목과 종료가 시작보다 빠른 일정은 저장하지 않는다", async () => {
+      for (const invalid of [
+        { ...input, title: "" },
+        { ...input, startDate: input.endDate, endDate: input.startDate },
+      ]) {
+        await expectRejectedWithoutChange(() => create(invalid), "Invalid calendar event input");
+      }
     });
   });
 
@@ -145,15 +155,40 @@ describe("CalendarEventService", () => {
       );
     });
 
-    // #201
-    it("[현재 동작] 종료를 시작보다 빠르게 수정할 수 있다", async () => {
-      const endDate = new Date("2026-03-01T00:00:00.000Z");
-      await expect(update({ endDate })).resolves.toMatchObject({ endDate });
+    it("시작이나 종료 중 하나만 바꿔도 저장된 나머지 값과 비교해 역전되면 거부한다", async () => {
+      const before = new Date("2026-03-01T00:00:00.000Z");
+      const after = new Date("2026-03-20T00:00:00.000Z");
+      for (const data of [
+        { endDate: before },
+        { startDate: after },
+        { startDate: after, endDate: before },
+      ]) {
+        await expectRejectedWithoutChange(() => update(data), "Invalid calendar event input");
+      }
+      expect(await update({ endDate: after })).toMatchObject({ endDate: after });
+      expect(await update({ startDate: before })).toMatchObject({ startDate: before });
+    });
+
+    it("이미 역전된 일정도 제목을 바꾸거나 기간을 바로잡을 수 있다", async () => {
+      const reversed = await createEvent(mine.org.id, {
+        startDate: input.endDate,
+        endDate: input.startDate,
+      });
+      expect(await update({ title: "변경" }, reversed.id)).toMatchObject({ title: "변경" });
+      const { startDate, endDate } = input;
+      expect(await update({ startDate, endDate }, reversed.id)).toMatchObject({
+        startDate,
+        endDate,
+      });
     });
 
     it("다른 밴드의 일정은 수정할 수 없다", async () => {
       await expectRejectedWithoutChange(
         () => update({ title: "침범" }, other.event.id),
+        "not found in this org",
+      );
+      await expectRejectedWithoutChange(
+        () => update(input, other.event.id),
         "not found in this org",
       );
     });

@@ -5,9 +5,16 @@ import {
   CalendarEventPayload,
   CalendarEventUpdatePayload,
   calendarEventSchema,
+  createCalendarEventSchema,
+  isValidPeriod,
   updateCalendarEventSchema,
 } from "./schema";
-import { startOfMonth, endOfMonth } from "date-fns";
+
+const KST_OFFSET_MS = 9 * 60 * 60 * 1000;
+
+/** 한국 시간으로 해당 월 1일 0시. 서버 시간대와 무관하다. */
+const startOfMonthInKst = (year: number, month: number) =>
+  new Date(Date.UTC(year, month - 1, 1) - KST_OFFSET_MS);
 
 const getAllCalendarEvents = async (orgId: string, userId: string): Promise<CalendarEvent[]> => {
   await assertOrgMember(userId, orgId);
@@ -24,9 +31,8 @@ const getCalendarEventsByMonth = async (
   userId: string,
 ): Promise<CalendarEvent[]> => {
   await assertOrgMember(userId, orgId);
-  const targetDate = new Date(year, month - 1, 1);
-  const start = startOfMonth(targetDate);
-  const end = endOfMonth(targetDate);
+  const start = startOfMonthInKst(year, month);
+  const end = new Date(startOfMonthInKst(year, month + 1).getTime() - 1);
 
   const events = await CalendarEventRepository.getCalendarEventsByDateRange(start, end, orgId);
   const parsed = calendarEventSchema.array().safeParse(events);
@@ -52,7 +58,11 @@ const createCalendarEvent = async (
   userId: string,
 ): Promise<CalendarEvent> => {
   await assertOrgMember(userId, orgId);
-  const result = await CalendarEventRepository.createCalendarEvent({ ...input, orgId });
+
+  const parsedInput = createCalendarEventSchema.safeParse(input);
+  if (!parsedInput.success) throw new Error("Invalid calendar event input");
+
+  const result = await CalendarEventRepository.createCalendarEvent({ ...parsedInput.data, orgId });
   const parsed = calendarEventSchema.safeParse(result);
   if (!parsed.success) throw new Error("Invalid calendar event response from DB");
   return parsed.data;
@@ -68,6 +78,18 @@ const updateCalendarEvent = async (
 
   const parsedInput = updateCalendarEventSchema.safeParse(input);
   if (!parsedInput.success) throw new Error("Invalid calendar event input");
+
+  const { startDate, endDate } = parsedInput.data;
+  if (startDate || endDate) {
+    const existing = await CalendarEventRepository.getCalendarEventById(id, orgId);
+    if (!existing) throw new Error(`CalendarEvent with ID ${id} not found in this org.`);
+
+    const period = {
+      startDate: startDate ?? existing.startDate,
+      endDate: endDate ?? existing.endDate,
+    };
+    if (!isValidPeriod(period)) throw new Error("Invalid calendar event input");
+  }
 
   const result = await CalendarEventRepository.updateCalendarEvent(id, orgId, parsedInput.data);
   const parsed = calendarEventSchema.safeParse(result);
