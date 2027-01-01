@@ -11,10 +11,9 @@ export const useHardDeleteSeason = () => {
 
   return useMutation({
     mutationFn: ({ id }: { id: string }) => hardDeleteSeasonAction(id, orgId),
-    onSuccess: (_, { id }) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: seasonKeys.org(orgId) });
-      queryClient.invalidateQueries({ queryKey: songKeys.byOrg(orgId) });
-      queryClient.invalidateQueries({ queryKey: songKeys.bySeason(orgId, id) });
+      queryClient.invalidateQueries({ queryKey: songKeys.org(orgId) });
       queryClient.invalidateQueries({ queryKey: eventSongKeys.org(orgId) });
     },
   });

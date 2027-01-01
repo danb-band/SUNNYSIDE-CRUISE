@@ -109,15 +109,16 @@ describe("PlayerService", () => {
       );
     });
 
-    it("[현재 동작] 잘못된 악기는 저장된 뒤에야 실패하고, 이후 곡의 파트 목록 전체가 실패한다", async () => {
-      await expect(
-        PlayerService.createPlayer(input({ instrument: "PIANO" as never }), mine.org.id, member.id),
-      ).rejects.toThrow("Invalid player response from DB");
-
-      expect(await prisma.player.count({ where: { instrument: "PIANO" } })).toBe(1);
-      await expect(
-        PlayerService.getPlayersBySongId(mine.song.id, mine.org.id, member.id),
-      ).rejects.toThrow("Invalid player responses from DB");
+    it("잘못된 입력은 저장하지 않는다", async () => {
+      await expectRejectedWithoutChange(
+        () =>
+          PlayerService.createPlayer(
+            input({ instrument: "PIANO" as never }),
+            mine.org.id,
+            member.id,
+          ),
+        "Invalid player input",
+      );
     });
   });
 
@@ -170,7 +171,8 @@ describe("PlayerService", () => {
   });
 
   it("softDeletePlayer는 다른 사람의 파트도 삭제 처리할 수 있다", async () => {
-    await PlayerService.softDeletePlayer(myPlayer.id, mine.org.id, member.id);
+    const deleted = await PlayerService.softDeletePlayer(myPlayer.id, mine.org.id, member.id);
+    expect(deleted).toEqual({ songId: mine.song.id });
     expect((await findPlayer(myPlayer.id)).deletedAt).toBeInstanceOf(Date);
   });
 });

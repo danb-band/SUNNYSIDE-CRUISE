@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidateSeasonBoard } from "@libs/cache/seasonBoard";
+import { revalidateSongDetail } from "@libs/cache/songDetail";
 import { getCurrentUser } from "@libs/supabase/auth";
 import SongService from "./service";
 import { SongUpdatePayload } from "./schema";
@@ -36,6 +37,7 @@ export const updateSongAction = async (id: string, orgId: string, data: SongUpda
   const user = await getCurrentUser();
   const song = await SongService.updateSong(id, orgId, data, user.id);
   revalidateSeasonBoard(orgId);
+  revalidateSongDetail(id);
   return song;
 };
 
@@ -43,4 +45,5 @@ export const softDeleteSongAction = async (id: string, orgId: string) => {
   const user = await getCurrentUser();
   await SongService.softDeleteSong(id, orgId, user.id);
   revalidateSeasonBoard(orgId);
+  revalidateSongDetail(id);
 };

@@ -3,6 +3,7 @@ import { assertOrgMember } from "@features/org/service";
 import SongRepository from "@features/song/repository";
 import { prisma } from "@libs/prisma/client";
 import {
+  createSeasonSchema,
   Season,
   SeasonPayload,
   seasonSchema,
@@ -27,9 +28,15 @@ const createSeason = async (
   orgId: string,
   userId: string,
 ): Promise<Season> => {
-  await assertOrgMember(userId, orgId);
+  await assertOrgMember(userId, orgId, "OWNER");
 
-  const result = await SeasonRepository.createSeason(season, orgId);
+  const parsedInput = createSeasonSchema.safeParse(season);
+
+  if (!parsedInput.success) {
+    throw new Error("Invalid season input");
+  }
+
+  const result = await SeasonRepository.createSeason(parsedInput.data, orgId);
 
   const parsed = seasonSchema.safeParse(result);
 
@@ -74,7 +81,7 @@ const updateSeason = async (
   season: SeasonUpdatePayload,
   userId: string,
 ) => {
-  await assertOrgMember(userId, orgId);
+  await assertOrgMember(userId, orgId, "OWNER");
 
   const existing = await SeasonRepository.getSeasonById(id, orgId);
   const parsedExisting = seasonSchema.safeParse(existing);

@@ -1,3 +1,4 @@
+import { updateTag } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendInviteEmail } from "@libs/email/sendInviteEmail";
 import OrgService from "@features/org/service";
@@ -16,81 +17,89 @@ vi.mock("@libs/supabase/server");
 vi.mock("@libs/email/sendInviteEmail", () => ({ sendInviteEmail: vi.fn() }));
 vi.mock("@features/org/service");
 
-const AUTH_REQUIRED = "인증이 필요합니다.";
+const UNAUTHORIZED = "Unauthorized";
 
-describeActions(
-  OrgService,
-  [
-    {
-      name: "getUserOrgsAction",
-      run: () => actions.getUserOrgsAction(),
-      calls: ["getUserOrgs", USER.id],
-    },
-    {
-      name: "updateOrgAction",
-      run: () => actions.updateOrgAction("org", { name: "개명" }),
-      calls: ["updateOrg", "org", USER.id, { name: "개명" }],
-    },
-    {
-      name: "hardDeleteOrgAction",
-      run: () => actions.hardDeleteOrgAction("org"),
-      calls: ["hardDeleteOrg", "org", USER.id],
-      returnsVoid: true,
-    },
-    {
-      name: "getOrgMembersAction",
-      run: () => actions.getOrgMembersAction("org"),
-      calls: ["getOrgMembers", "org", USER.id],
-    },
-    {
-      name: "getCurrentUserOrgRoleAction",
-      run: () => actions.getCurrentUserOrgRoleAction("org"),
-      calls: ["getOrgRole", "org", USER.id],
-    },
-    {
-      name: "getPendingInvitationsAction",
-      run: () => actions.getPendingInvitationsAction("org"),
-      calls: ["getPendingInvitations", "org", USER.id],
-    },
-    {
-      name: "removeMemberAction",
-      run: () => actions.removeMemberAction("org", "target"),
-      calls: ["removeMember", "org", "target", USER.id],
-      tags: ["org-members-org"],
-      returnsVoid: true,
-    },
-    // 아래 action은 멤버 목록 캐시(org-members)를 무효화해야 하지만 하지 않는다.
-    {
-      name: "[현재 동작: 캐시 무효화 없음] leaveOrgAction",
-      run: () => actions.leaveOrgAction("org"),
-      calls: ["leaveOrg", "org", USER.id],
-      returnsVoid: true,
-    },
-    {
-      name: "[현재 동작: 캐시 무효화 없음] cancelInvitationAction",
-      run: () => actions.cancelInvitationAction("invitation", "org"),
-      calls: ["cancelInvitation", "invitation", "org", USER.id],
-      returnsVoid: true,
-    },
-    {
-      name: "[현재 동작: 캐시 무효화 없음] acceptInvitationAction",
-      run: () => actions.acceptInvitationAction("token"),
-      calls: ["acceptInvitation", "token", USER.id, USER.email],
-    },
-    {
-      name: "[현재 동작: 캐시 무효화 없음] acceptInvitationByIdAction",
-      run: () => actions.acceptInvitationByIdAction("invitation"),
-      calls: ["acceptInvitationById", "invitation", USER.id, USER.email],
-    },
-    {
-      name: "[현재 동작: 캐시 무효화 없음] cancelInvitationByInviteeAction",
-      run: () => actions.cancelInvitationByInviteeAction("invitation"),
-      calls: ["cancelInvitationByInvitee", "invitation", USER.email],
-      returnsVoid: true,
-    },
-  ],
-  AUTH_REQUIRED,
-);
+describeActions(OrgService, [
+  {
+    name: "getOrgBySlugAction",
+    run: () => actions.getOrgBySlugAction("band"),
+    calls: ["getOrgBySlug", "band"],
+  },
+  {
+    name: "getUserOrgsAction",
+    run: () => actions.getUserOrgsAction(),
+    calls: ["getUserOrgs", USER.id],
+  },
+  {
+    name: "updateOrgAction",
+    run: () => actions.updateOrgAction("org", { name: "개명" }),
+    calls: ["updateOrg", "org", USER.id, { name: "개명" }],
+  },
+  {
+    name: "hardDeleteOrgAction",
+    run: () => actions.hardDeleteOrgAction("org"),
+    calls: ["hardDeleteOrg", "org", USER.id],
+    returnsVoid: true,
+  },
+  {
+    name: "getOrgMembersAction",
+    run: () => actions.getOrgMembersAction("org"),
+    calls: ["getOrgMembers", "org", USER.id],
+  },
+  {
+    name: "getCurrentUserOrgRoleAction",
+    run: () => actions.getCurrentUserOrgRoleAction("org"),
+    calls: ["getOrgRole", "org", USER.id],
+  },
+  {
+    name: "getPendingInvitationsAction",
+    run: () => actions.getPendingInvitationsAction("org"),
+    calls: ["getPendingInvitations", "org", USER.id],
+  },
+  {
+    name: "removeMemberAction",
+    run: () => actions.removeMemberAction("org", "target"),
+    calls: ["removeMember", "org", "target", USER.id],
+    tags: ["org-members-org"],
+    returnsVoid: true,
+  },
+  {
+    name: "leaveOrgAction",
+    run: () => actions.leaveOrgAction("org"),
+    calls: ["leaveOrg", "org", USER.id],
+    tags: ["org-members-org"],
+    returnsVoid: true,
+  },
+  {
+    name: "cancelInvitationAction",
+    run: () => actions.cancelInvitationAction("invitation", "org"),
+    calls: ["cancelInvitation", "invitation", "org", USER.id],
+    tags: ["org-members-org"],
+    returnsVoid: true,
+  },
+  {
+    name: "acceptInvitationAction",
+    run: () => actions.acceptInvitationAction("token"),
+    calls: ["acceptInvitation", "token", USER.id, USER.email],
+    result: { id: "org" },
+    tags: ["org-members-org"],
+  },
+  {
+    name: "acceptInvitationByIdAction",
+    run: () => actions.acceptInvitationByIdAction("invitation"),
+    calls: ["acceptInvitationById", "invitation", USER.id, USER.email],
+    result: { id: "org" },
+    tags: ["org-members-org"],
+  },
+  {
+    name: "cancelInvitationByInviteeAction",
+    run: () => actions.cancelInvitationByInviteeAction("invitation"),
+    calls: ["cancelInvitationByInvitee", "invitation", USER.email],
+    result: { orgId: "org" },
+    tags: ["org-members-org"],
+    returnsVoid: true,
+  },
+]);
 
 describe("OrgActions", () => {
   beforeEach(resetActionMocks);
@@ -102,7 +111,7 @@ describe("OrgActions", () => {
       () => actions.acceptInvitationByIdAction("invitation"),
       () => actions.cancelInvitationByInviteeAction("invitation"),
     ]) {
-      await expect(run()).rejects.toThrow(AUTH_REQUIRED);
+      await expect(run()).rejects.toThrow("인증이 필요합니다.");
     }
     expect(await actions.getPendingInvitationsForUserAction()).toEqual([]);
     expectNoServiceCall(OrgService);
@@ -110,13 +119,6 @@ describe("OrgActions", () => {
 
   describe("로그인 없이 호출할 수 있는 action", () => {
     beforeEach(() => signIn(null));
-
-    it("[현재 동작] getOrgBySlugAction은 밴드 정보를 반환한다", async () => {
-      const org = { id: "org" } as never;
-      vi.mocked(OrgService.getOrgBySlug).mockResolvedValue(org);
-      expect(await actions.getOrgBySlugAction("band")).toBe(org);
-      expect(OrgService.getOrgBySlug).toHaveBeenCalledWith("band");
-    });
 
     it("getInvitationInfoAction은 이메일 확인 없이 초대 정보를 조회한다", async () => {
       await actions.getInvitationInfoAction({ token: "token" });
@@ -160,7 +162,7 @@ describe("OrgActions", () => {
       signIn(null);
       expect(await actions.createOrgAction(input)).toEqual({
         success: false,
-        error: AUTH_REQUIRED,
+        error: UNAUTHORIZED,
       });
       expectNoServiceCall(OrgService);
     });
@@ -183,7 +185,7 @@ describe("OrgActions", () => {
 
     it("로그인하지 않으면 실패를 반환한다", async () => {
       signIn(null);
-      expect(await run()).toEqual({ success: false, error: AUTH_REQUIRED });
+      expect(await run()).toEqual({ success: false, error: UNAUTHORIZED });
       expectNoServiceCall(OrgService);
     });
   });
@@ -259,11 +261,26 @@ describe("OrgActions", () => {
 
     it("로그인하지 않으면 실패를 반환한다", async () => {
       signIn(null);
-      expect(await run()).toEqual({ success: false, error: AUTH_REQUIRED });
+      expect(await run()).toEqual({ success: false, error: UNAUTHORIZED });
       expectNoServiceCall(OrgService);
     });
 
-    it("[현재 동작] 초대해도 멤버 목록 캐시를 무효화하지 않는다", async () => {
+    it("발송 시각까지 기록한 뒤 멤버 목록 캐시를 무효화한다", async () => {
+      await run();
+      expect(invalidatedTags()).toEqual(["org-members-org"]);
+      const [recorded] = vi.mocked(OrgService.markInvitationEmailSent).mock.invocationCallOrder;
+      const [invalidated] = vi.mocked(updateTag).mock.invocationCallOrder;
+      expect(invalidated).toBeGreaterThan(recorded);
+    });
+
+    it("이메일 발송에 실패해도 초대는 생겼으므로 캐시를 무효화한다", async () => {
+      vi.mocked(sendInviteEmail).mockRejectedValueOnce(new Error("발송 실패"));
+      await run();
+      expect(invalidatedTags()).toEqual(["org-members-org"]);
+    });
+
+    it("초대를 만들지 못하면 캐시를 무효화하지 않는다", async () => {
+      vi.mocked(OrgService.inviteMember).mockRejectedValueOnce(new Error("ALREADY_INVITED"));
       await run();
       expect(invalidatedTags()).toEqual([]);
     });

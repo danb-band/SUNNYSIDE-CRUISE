@@ -2,7 +2,14 @@ import SeasonService from "@features/season/service";
 import { assertOrgMember } from "@features/org/service";
 import OrgRepository from "@features/org/repository";
 import SongRepository from "./repository";
-import { SongPayload, Song, songSchema, SongUpdatePayload, updateSongSchema } from "./schema";
+import {
+  createSongSchema,
+  SongPayload,
+  Song,
+  songSchema,
+  SongUpdatePayload,
+  updateSongSchema,
+} from "./schema";
 import { prisma } from "@libs/prisma/client";
 import PlayerRepository from "@features/player/repository";
 import CommentRepository from "@features/comment/repository";
@@ -53,19 +60,28 @@ const getSongByIdInOrg = async (
 
 const createSong = async (song: SongPayload, orgId: string) => {
   await assertOrgMember(song.userId, orgId);
-  await SeasonService.assertSeasonExists(song.seasonId, orgId);
+
+  const parsedInput = createSongSchema.safeParse(song);
+  if (!parsedInput.success) throw new Error("Invalid song input");
+  const input = parsedInput.data;
+
+  await SeasonService.assertSeasonExists(input.seasonId, orgId);
 
   let result;
   try {
     result = await prisma.$transaction(async (tx) => {
-      await SongRepository.lockSeasonForUpdate(song.seasonId, orgId, tx);
+      await SongRepository.lockSeasonForUpdate(input.seasonId, orgId, tx);
 
-      const maxSortOrder = await SongRepository.getMaxSortOrderBySeasonId(song.seasonId, orgId, tx);
+      const maxSortOrder = await SongRepository.getMaxSortOrderBySeasonId(
+        input.seasonId,
+        orgId,
+        tx,
+      );
       const nextSortOrder = (maxSortOrder ? Number(maxSortOrder) : 0) + 1;
 
       return await SongRepository.createSong(
         {
-          ...song,
+          ...input,
           sortOrder: nextSortOrder,
         },
         tx,
@@ -114,13 +130,14 @@ const updateSong = async (id: string, orgId: string, song: SongUpdatePayload, us
   const existed = await SongRepository.getSongByIdInOrg(id, orgId);
   if (!existed) throw new Error("Song not found");
 
-  const parsedExisted = songSchema.safeParse(existed);
-  if (!parsedExisted.success) throw new Error("Invalid song data");
-
   const parsedInput = updateSongSchema.safeParse(song);
   if (!parsedInput.success) throw new Error("Invalid song input");
 
-  const targetSeasonId = parsedInput.data.seasonId ?? parsedExisted.data.seasonId;
+  // 저장된 값이 잘못됐어도 입력이 그 값을 바로잡으면 수정할 수 있도록 합친 결과를 검증한다.
+  const parsedSong = songSchema.safeParse({ ...existed, ...parsedInput.data });
+  if (!parsedSong.success) throw new Error("Invalid song data");
+
+  const targetSeasonId = parsedSong.data.seasonId;
   const targetSeason = await prisma.season.findFirst({
     where: { id: targetSeasonId },
     select: { orgId: true },
@@ -128,9 +145,7 @@ const updateSong = async (id: string, orgId: string, song: SongUpdatePayload, us
   if (!targetSeason?.orgId) throw new Error("Season not found");
   if (targetSeason.orgId !== orgId) throw new Error("Cross-org season move is not allowed");
 
-  const newSongData: Song = { ...parsedExisted.data, ...parsedInput.data };
-
-  const updatedSong = await SongRepository.updateSong(id, orgId, newSongData);
+  const updatedSong = await SongRepository.updateSong(id, orgId, parsedSong.data);
 
   const parsedOutput = songSchema.safeParse(updatedSong);
   if (!parsedOutput.success) throw new Error("Invalid song response from DB");

@@ -33,41 +33,41 @@ interface ActionCase {
   calls: [method: string, ...args: unknown[]];
   /** 무효화해야 하는 태그. 조회 action은 생략한다. */
   tags?: string[];
+  /** service가 반환하는 값. 무효화할 태그를 결과에서 얻는 action만 지정한다. */
+  result?: unknown;
   /** service 결과를 돌려주지 않는 action */
   returnsVoid?: boolean;
 }
 
 /** 실패 시 throw하는 action의 공통 규칙: 인증 → service 호출 → 캐시 무효화 */
-export function describeActions(
-  service: Service,
-  cases: ActionCase[],
-  unauthorized = "Unauthorized",
-) {
-  describe.each(cases)("$name", ({ run, calls: [method, ...args], tags = [], returnsVoid }) => {
-    const serviceMethod = () => vi.mocked(service[method] as () => Promise<unknown>);
+export function describeActions(service: Service, cases: ActionCase[]) {
+  describe.each(cases)(
+    "$name",
+    ({ run, calls: [method, ...args], tags = [], result = { id: "result" }, returnsVoid }) => {
+      const serviceMethod = () => vi.mocked(service[method] as () => Promise<unknown>);
 
-    beforeEach(resetActionMocks);
+      beforeEach(resetActionMocks);
 
-    it("세션 사용자로 service를 호출하고 해당 캐시를 무효화한다", async () => {
-      const result = { id: "result" };
-      serviceMethod().mockResolvedValue(result);
+      it("세션 사용자로 service를 호출하고 해당 캐시를 무효화한다", async () => {
+        serviceMethod().mockResolvedValue(result);
 
-      expect(await run()).toBe(returnsVoid ? undefined : result);
-      expect(serviceMethod().mock.calls).toEqual([args]);
-      expect(invalidatedTags().sort()).toEqual([...tags].sort());
-    });
+        expect(await run()).toBe(returnsVoid ? undefined : result);
+        expect(serviceMethod().mock.calls).toEqual([args]);
+        expect(invalidatedTags().sort()).toEqual([...tags].sort());
+      });
 
-    it("로그인하지 않으면 service를 호출하지 않는다", async () => {
-      signIn(null);
-      await expect(run()).rejects.toThrow(unauthorized);
-      expectNoServiceCall(service);
-      expect(invalidatedTags()).toEqual([]);
-    });
+      it("로그인하지 않으면 service를 호출하지 않는다", async () => {
+        signIn(null);
+        await expect(run()).rejects.toThrow("Unauthorized");
+        expectNoServiceCall(service);
+        expect(invalidatedTags()).toEqual([]);
+      });
 
-    it("service가 실패하면 캐시를 무효화하지 않는다", async () => {
-      serviceMethod().mockRejectedValue(new Error("fail"));
-      await expect(run()).rejects.toThrow("fail");
-      expect(invalidatedTags()).toEqual([]);
-    });
-  });
+      it("service가 실패하면 캐시를 무효화하지 않는다", async () => {
+        serviceMethod().mockRejectedValue(new Error("fail"));
+        await expect(run()).rejects.toThrow("fail");
+        expect(invalidatedTags()).toEqual([]);
+      });
+    },
+  );
 }

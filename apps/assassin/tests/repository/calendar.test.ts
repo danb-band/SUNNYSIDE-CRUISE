@@ -80,7 +80,7 @@ describe("CalendarEventRepository", () => {
       expect(await findEvent(event.id)).toMatchObject(data);
     });
 
-    it("[현재 동작] 종료가 시작보다 빠른 일정도 저장한다", async () => {
+    it("기간은 service가 검사하므로 종료가 시작보다 빨라도 저장한다", async () => {
       const event = await CalendarEventRepository.createCalendarEvent({
         ...input,
         endDate: day("2026-07-01"),

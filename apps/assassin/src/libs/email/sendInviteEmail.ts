@@ -14,6 +14,16 @@ interface SendInviteEmailResult {
   error?: string;
 }
 
+const HTML_ENTITIES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (char) => HTML_ENTITIES[char]);
+
 export async function sendInviteEmail({
   to,
   orgName,
@@ -29,17 +39,19 @@ export async function sendInviteEmail({
     year: "numeric",
     month: "long",
     day: "numeric",
+    timeZone: "Asia/Seoul",
   });
 
-  const inviterLine = inviterName ? `${inviterName}님이 ` : "";
+  const inviterLine = inviterName ? `${escapeHtml(inviterName)}님이 ` : "";
 
   try {
-    await resend.emails.send({
+    // Resend는 거부와 네트워크 오류를 throw하지 않고 error로 반환한다.
+    const { error } = await resend.emails.send({
       from: process.env.RESEND_FROM_EMAIL ?? "noreply@example.com",
       to,
       subject: `[${orgName}] 밴드 초대장`,
       html: `
-        <p>${inviterLine}<strong>${orgName}</strong>에 초대했습니다.</p>
+        <p>${inviterLine}<strong>${escapeHtml(orgName)}</strong>에 초대했습니다.</p>
         <p>역할: <strong>${role}</strong></p>
         <p>초대 만료일: ${expiresAtFormatted}</p>
         <br />
@@ -50,6 +62,8 @@ export async function sendInviteEmail({
         <p style="color:#666;font-size:12px;">링크가 작동하지 않으면 아래 주소를 브라우저에 붙여넣으세요:<br />${acceptUrl}</p>
       `,
     });
+
+    if (error) return { sent: false, error: error.message };
 
     return { sent: true };
   } catch (error) {

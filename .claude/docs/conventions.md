@@ -72,6 +72,7 @@ const createPlayer = async (input: PlayerPayload, orgId: string, actorUserId: st
 ### actions
 - 파일 맨 위에 `"use server"`, 이름은 `<verb><Entity>Action`.
 - 모든 action은 `getCurrentUser()`(`@libs/supabase/auth`)로 인증한다. 행위자의 `userId`는 클라이언트에서 받지 않는다. 파트를 배정할 멤버처럼 **대상**인 `userId`는 받을 수 있다.
+  - 예외: 로그인 전에도 호출할 수 있는 초대 조회(`getInvitationInfoAction`, `getPendingInvitationsForUserAction`)는 로그인하지 않아도 실패하지 않는다. 다른 예외가 필요하면 여기에 먼저 적는다.
 - 인증 → service 호출 → 캐시 무효화만 한다. 도메인 규칙은 service에 둔다.
 - 기본은 실패 시 throw다. 사용자에게 구체적인 실패 이유를 보여줘야 하면 `{ success: true, ... } | { success: false, error: string }`을 반환한다. 프로덕션에서는 throw한 메시지가 클라이언트에 그대로 전달되지 않는다.
 

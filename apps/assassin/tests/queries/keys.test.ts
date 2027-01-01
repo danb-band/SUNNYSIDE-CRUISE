@@ -52,6 +52,24 @@ describe("query keys", () => {
       seasonKeys.detail("other", "id"),
     ],
     [
+      "songKeys.org → bySeason",
+      songKeys.org("org"),
+      songKeys.bySeason("org", "id"),
+      songKeys.bySeason("other", "id"),
+    ],
+    [
+      "songKeys.org → detail",
+      songKeys.org("org"),
+      songKeys.detail("org", "id"),
+      songKeys.detail("other", "id"),
+    ],
+    [
+      "songKeys.lists → bySeason",
+      songKeys.lists("org"),
+      songKeys.bySeason("org", "id"),
+      songKeys.bySeason("other", "id"),
+    ],
+    [
       "eventSongKeys.org → byEvent",
       eventSongKeys.org("org"),
       eventSongKeys.byEvent("org", "id"),
@@ -68,10 +86,7 @@ describe("query keys", () => {
     expect(covers(parent, otherOrgChild)).toBe(false);
   });
 
-  it("[현재 동작] 밴드 단위 키가 곡, 파트, 댓글의 하위 키를 포함하지 않는다", () => {
-    expect(covers(songKeys.byOrg("org"), songKeys.bySeason("org", "id"))).toBe(false);
-    expect(covers(songKeys.byOrg("org"), songKeys.detail("org", "id"))).toBe(false);
-    expect(covers(playerKeys.lists("org"), playerKeys.bySong("org", "id"))).toBe(false);
-    expect(covers(commentKeys.lists("org"), commentKeys.bySong("org", "id"))).toBe(false);
+  it("songKeys.lists는 곡 상세를 포함하지 않는다", () => {
+    expect(covers(songKeys.lists("org"), songKeys.detail("org", "id"))).toBe(false);
   });
 });

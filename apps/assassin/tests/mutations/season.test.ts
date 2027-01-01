@@ -42,6 +42,9 @@ describeMutations([
     effects: {
       ...seasons,
       "songs of season-1": "invalidated",
+      "songs of season-2": "invalidated",
+      "song song-1": "invalidated",
+      "song song-2": "invalidated",
       "songs of event-1": "invalidated",
       "songs of event-2": "invalidated",
     },

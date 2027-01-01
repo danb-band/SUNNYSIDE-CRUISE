@@ -49,8 +49,7 @@ describe("sendInviteEmail", () => {
     expect(sentEmail().html).toContain("<p><strong>밴드</strong>에 초대했습니다.</p>");
   });
 
-  // Resend는 실패해도 throw하지 않고 { error }를 반환하는데 이를 확인하지 않는다.
-  it("[현재 동작] Resend가 거부해도 발송에 성공한 것으로 처리한다", async () => {
+  it("Resend가 거부하면 실패 이유를 반환한다", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     fetchMock.mockResolvedValue(
       Response.json(
@@ -58,23 +57,29 @@ describe("sendInviteEmail", () => {
         { status: 403 },
       ),
     );
-    expect(await sendInviteEmail(params)).toEqual({ sent: true });
+    expect(await sendInviteEmail(params)).toEqual({ sent: false, error: "거부" });
   });
 
-  it("[현재 동작] 네트워크 오류여도 발송에 성공한 것으로 처리한다", async () => {
+  it("네트워크 오류면 실패를 반환한다", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     fetchMock.mockRejectedValue(new Error("network"));
-    expect(await sendInviteEmail(params)).toEqual({ sent: true });
+    expect(await sendInviteEmail(params)).toEqual({ sent: false, error: expect.any(String) });
   });
 
-  it("[현재 동작] UTC 서버에서는 만료일이 한국 날짜보다 하루 이르게 표시될 수 있다", async () => {
+  it("서버 시간대가 UTC여도 만료일을 한국 날짜로 표시한다", async () => {
     vi.stubEnv("TZ", "UTC");
     await sendInviteEmail({ ...params, expiresAt: new Date("2026-07-11T08:00:00+09:00") });
-    expect(sentEmail().html).toContain("2026년 7월 10일");
+    expect(sentEmail().html).toContain("2026년 7월 11일");
   });
 
-  it("[현재 동작] 밴드 이름의 HTML을 이스케이프하지 않는다", async () => {
-    await sendInviteEmail({ ...params, orgName: '<a href="https://evil.test">클릭</a>' });
-    expect(sentEmail().html).toContain('<a href="https://evil.test">클릭</a>');
+  it("이름의 HTML은 글자 그대로 표시한다", async () => {
+    const name = `<a href="https://evil.test">'클릭' & 확인</a>`;
+    const escaped =
+      "&lt;a href=&quot;https://evil.test&quot;&gt;&#39;클릭&#39; &amp; 확인&lt;/a&gt;";
+    await sendInviteEmail({ ...params, orgName: name, inviterName: name });
+    const { html, subject } = sentEmail();
+    expect(html).toContain(`<p>${escaped}님이 <strong>${escaped}</strong>에 초대했습니다.</p>`);
+    // 제목은 HTML이 아니므로 그대로 둔다.
+    expect(subject).toBe(`[${name}] 밴드 초대장`);
   });
 });

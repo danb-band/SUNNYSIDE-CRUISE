@@ -1,5 +1,6 @@
 "use server";
 
+import { getCurrentUser } from "@libs/supabase/auth";
 import { createServerSupabaseClient } from "@libs/supabase/server";
 import { revalidateOrgMembers } from "@libs/cache/orgMembers";
 import { sendInviteEmail } from "@libs/email/sendInviteEmail";
@@ -11,21 +12,19 @@ import {
   inviteMemberSchema,
 } from "./schema";
 
-async function getCurrentUserId(): Promise<string> {
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) throw new Error("인증이 필요합니다.");
-  return user.id;
+// 초대 수락과 거절은 로그인한 이메일로 권한을 확인한다.
+async function getCurrentUserWithEmail() {
+  const user = await getCurrentUser();
+  if (!user.email) throw new Error("인증이 필요합니다.");
+  return { id: user.id, email: user.email };
 }
 
 export const createOrgAction = async (
   input: CreateOrgPayload,
 ): Promise<{ success: true; slug: string } | { success: false; error: string }> => {
   try {
-    const userId = await getCurrentUserId();
-    const org = await OrgService.createOrg(userId, input);
+    const user = await getCurrentUser();
+    const org = await OrgService.createOrg(user.id, input);
     return { success: true, slug: org.slug };
   } catch (err) {
     return { success: false, error: err instanceof Error ? err.message : "오류가 발생했습니다." };
@@ -33,32 +32,33 @@ export const createOrgAction = async (
 };
 
 export const getOrgBySlugAction = async (slug: string) => {
+  await getCurrentUser();
   return await OrgService.getOrgBySlug(slug);
 };
 
 export const getUserOrgsAction = async () => {
-  const userId = await getCurrentUserId();
-  return await OrgService.getUserOrgs(userId);
+  const user = await getCurrentUser();
+  return await OrgService.getUserOrgs(user.id);
 };
 
 export const updateOrgAction = async (orgId: string, input: UpdateOrgPayload) => {
-  const userId = await getCurrentUserId();
-  return await OrgService.updateOrg(orgId, userId, input);
+  const user = await getCurrentUser();
+  return await OrgService.updateOrg(orgId, user.id, input);
 };
 
 export const hardDeleteOrgAction = async (orgId: string) => {
-  const userId = await getCurrentUserId();
-  await OrgService.hardDeleteOrg(orgId, userId);
+  const user = await getCurrentUser();
+  await OrgService.hardDeleteOrg(orgId, user.id);
 };
 
 export const getOrgMembersAction = async (orgId: string) => {
-  const userId = await getCurrentUserId();
-  return await OrgService.getOrgMembers(orgId, userId);
+  const user = await getCurrentUser();
+  return await OrgService.getOrgMembers(orgId, user.id);
 };
 
 export const getCurrentUserOrgRoleAction = async (orgId: string) => {
-  const userId = await getCurrentUserId();
-  return await OrgService.getOrgRole(orgId, userId);
+  const user = await getCurrentUser();
+  return await OrgService.getOrgRole(orgId, user.id);
 };
 
 export const inviteMemberAction = async (
@@ -79,8 +79,8 @@ export const inviteMemberAction = async (
   }
 
   try {
-    const userId = await getCurrentUserId();
-    const invitation = await OrgService.inviteMember(orgId, userId, parsed.data);
+    const user = await getCurrentUser();
+    const invitation = await OrgService.inviteMember(orgId, user.id, parsed.data);
 
     let emailSent = false;
     let emailError: string | undefined;
@@ -89,7 +89,7 @@ export const inviteMemberAction = async (
       // 이메일 발송에 필요한 밴드명, 초대자 이름 조회
       const [org, inviterProfile] = await Promise.all([
         OrgService.getOrgById(orgId),
-        OrgService.getProfileById(userId),
+        OrgService.getProfileById(user.id),
       ]);
 
       const emailResult = await sendInviteEmail({
@@ -111,6 +111,9 @@ export const inviteMemberAction = async (
       emailError = error instanceof Error ? error.message : "이메일 발송 실패";
     }
 
+    // 목록에 이메일 발송 여부도 나오므로 발송 시각을 기록한 뒤 무효화한다.
+    revalidateOrgMembers(orgId);
+
     return {
       success: true,
       data: { id: invitation.id, email: invitation.email, expiresAt: invitation.expiresAt },
@@ -127,17 +130,16 @@ export const inviteMemberAction = async (
 };
 
 export const acceptInvitationAction = async (token: string) => {
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user || !user.email) throw new Error("인증이 필요합니다.");
-  return await OrgService.acceptInvitation(token, user.id, user.email);
+  const user = await getCurrentUserWithEmail();
+  const org = await OrgService.acceptInvitation(token, user.id, user.email);
+  revalidateOrgMembers(org.id);
+  return org;
 };
 
 export const cancelInvitationAction = async (invitationId: string, orgId: string) => {
-  const userId = await getCurrentUserId();
-  await OrgService.cancelInvitation(invitationId, orgId, userId);
+  const user = await getCurrentUser();
+  await OrgService.cancelInvitation(invitationId, orgId, user.id);
+  revalidateOrgMembers(orgId);
 };
 
 export const updateMemberRoleAction = async (
@@ -146,8 +148,8 @@ export const updateMemberRoleAction = async (
   role: "OWNER" | "MEMBER",
 ): Promise<{ success: true } | { success: false; error: string }> => {
   try {
-    const userId = await getCurrentUserId();
-    await OrgService.updateMemberRole(orgId, targetUserId, userId, role);
+    const user = await getCurrentUser();
+    await OrgService.updateMemberRole(orgId, targetUserId, user.id, role);
     revalidateOrgMembers(orgId);
     return { success: true };
   } catch (err) {
@@ -156,21 +158,23 @@ export const updateMemberRoleAction = async (
 };
 
 export const removeMemberAction = async (orgId: string, targetUserId: string) => {
-  const userId = await getCurrentUserId();
-  await OrgService.removeMember(orgId, targetUserId, userId);
+  const user = await getCurrentUser();
+  await OrgService.removeMember(orgId, targetUserId, user.id);
   revalidateOrgMembers(orgId);
 };
 
 export const leaveOrgAction = async (orgId: string) => {
-  const userId = await getCurrentUserId();
-  await OrgService.leaveOrg(orgId, userId);
+  const user = await getCurrentUser();
+  await OrgService.leaveOrg(orgId, user.id);
+  revalidateOrgMembers(orgId);
 };
 
 export const getPendingInvitationsAction = async (orgId: string) => {
-  const userId = await getCurrentUserId();
-  return await OrgService.getPendingInvitations(orgId, userId);
+  const user = await getCurrentUser();
+  return await OrgService.getPendingInvitations(orgId, user.id);
 };
 
+// 로그인 전에도 호출할 수 있다. (컨벤션의 예외)
 export const getInvitationInfoAction = async (params: { token?: string; id?: string }) => {
   const supabase = await createServerSupabaseClient();
   const {
@@ -180,23 +184,19 @@ export const getInvitationInfoAction = async (params: { token?: string; id?: str
 };
 
 export const acceptInvitationByIdAction = async (invitationId: string) => {
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user || !user.email) throw new Error("인증이 필요합니다.");
-  return await OrgService.acceptInvitationById(invitationId, user.id, user.email);
+  const user = await getCurrentUserWithEmail();
+  const org = await OrgService.acceptInvitationById(invitationId, user.id, user.email);
+  revalidateOrgMembers(org.id);
+  return org;
 };
 
 export const cancelInvitationByInviteeAction = async (invitationId: string) => {
-  const supabase = await createServerSupabaseClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user || !user.email) throw new Error("인증이 필요합니다.");
-  await OrgService.cancelInvitationByInvitee(invitationId, user.email);
+  const user = await getCurrentUserWithEmail();
+  const { orgId } = await OrgService.cancelInvitationByInvitee(invitationId, user.email);
+  revalidateOrgMembers(orgId);
 };
 
+// 로그인 전에도 호출할 수 있다. (컨벤션의 예외)
 export const getPendingInvitationsForUserAction = async () => {
   const supabase = await createServerSupabaseClient();
   const {

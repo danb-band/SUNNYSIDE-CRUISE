@@ -47,13 +47,12 @@ export const useRealtimeSongLikeSync = (songId: string) => {
             (old: Song | null | undefined) =>
               old ? { ...old, likeCount: old.likeCount + delta } : old,
           );
-          queryClient.setQueriesData<Song[]>({ queryKey: songKeys.byOrg(orgId) }, (old) =>
+          queryClient.setQueriesData<Song[]>({ queryKey: songKeys.lists(orgId) }, (old) =>
             old?.map((s) => (s.id === songId ? { ...s, likeCount: s.likeCount + delta } : s)),
           );
         } else {
           // userId 미확인 (DELETE + REPLICA IDENTITY FULL 미설정) — 서버에서 재조회
-          queryClient.invalidateQueries({ queryKey: songKeys.detail(orgId, songId) });
-          queryClient.invalidateQueries({ queryKey: songKeys.byOrg(orgId) });
+          queryClient.invalidateQueries({ queryKey: songKeys.org(orgId) });
           queryClient.invalidateQueries({ queryKey: songLikeKeys.byUser(orgId, songId) });
         }
       })

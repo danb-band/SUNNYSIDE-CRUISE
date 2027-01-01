@@ -9,19 +9,14 @@ export const useSoftDeleteSong = () => {
   const orgId = useOrgId();
 
   return useMutation({
-    mutationFn: ({ id }: { id: string; seasonId?: string }) => softDeleteSongAction(id, orgId),
+    mutationFn: ({ id }: { id: string }) => softDeleteSongAction(id, orgId),
 
-    onSuccess: (_, { id, seasonId }) => {
-      if (seasonId) {
-        queryClient.setQueriesData<Song[]>(
-          { queryKey: songKeys.bySeason(orgId, seasonId) },
-          (old) => old?.filter((s) => s.id !== id),
-        );
-      }
+    onSuccess: (_, { id }) => {
+      queryClient.setQueriesData<Song[]>({ queryKey: songKeys.lists(orgId) }, (old) =>
+        old?.filter((s) => s.id !== id),
+      );
 
       queryClient.removeQueries({ queryKey: songKeys.detail(orgId, id) });
-
-      queryClient.invalidateQueries({ queryKey: songKeys.byOrg(orgId) });
     },
   });
 };

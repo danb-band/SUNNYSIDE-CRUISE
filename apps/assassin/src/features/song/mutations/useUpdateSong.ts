@@ -15,12 +15,14 @@ export const useUpdateSong = () => {
     onSuccess: (song) => {
       queryClient.setQueryData(songKeys.detail(orgId, song.id), song);
 
-      queryClient.setQueriesData<Song[]>(
-        { queryKey: songKeys.bySeason(orgId, song.seasonId) },
-        (old) => old?.map((s) => (s.id === song.id ? song : s)),
+      // 시즌이나 순서가 바뀌었을 수 있으므로 모든 목록에서 뺀 뒤 현재 시즌의 순서에 맞게 넣는다.
+      queryClient.setQueriesData<Song[]>({ queryKey: songKeys.lists(orgId) }, (old) =>
+        old?.filter((s) => s.id !== song.id),
       );
-
-      queryClient.invalidateQueries({ queryKey: songKeys.byOrg(orgId) });
+      queryClient.setQueryData<Song[]>(
+        songKeys.bySeason(orgId, song.seasonId),
+        (old) => old && [...old, song].sort((a, b) => a.sortOrder - b.sortOrder),
+      );
     },
   });
 };

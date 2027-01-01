@@ -139,14 +139,16 @@ export function SeasonColumn({ season, variant = "grid" }: SeasonColumnProps) {
                   >
                     {season.name}
                   </h3>
-                  <Button
-                    size="icon"
-                    variant="ghost"
-                    className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 flex-shrink-0"
-                    onClick={() => setIsEditing(true)}
-                  >
-                    <Pencil className="h-3 w-3" />
-                  </Button>
+                  {isOwner && (
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-6 w-6 opacity-0 group-hover:opacity-100 transition-opacity text-slate-500 hover:text-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 flex-shrink-0"
+                      onClick={() => setIsEditing(true)}
+                    >
+                      <Pencil className="h-3 w-3" />
+                    </Button>
+                  )}
                 </div>
               )}
               <div className="flex items-center gap-2 mt-2">
