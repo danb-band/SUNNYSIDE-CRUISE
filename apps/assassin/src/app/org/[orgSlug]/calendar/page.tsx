@@ -38,9 +38,11 @@ async function CalendarDataFetch({ params, searchParams }: CalendarPageProps) {
   const dateParam =
     typeof resolvedSearchParams.date === "string" ? resolvedSearchParams.date : undefined;
 
-  const targetDate = dateParam ? new Date(dateParam) : new Date();
+  // 서버 시간대와 관계없이 한국 날짜를 YYYY-MM-DD로 구한다.
+  const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
+  let targetDate = new Date(dateParam ?? today);
   if (isNaN(targetDate.getTime())) {
-    targetDate.setTime(new Date().getTime());
+    targetDate = new Date(today);
   }
 
   const year = targetDate.getFullYear();
@@ -73,7 +75,7 @@ async function CalendarDataFetch({ params, searchParams }: CalendarPageProps) {
 
   return (
     <HydrationBoundary state={dehydrate(queryClient)}>
-      <CalendarPageClient />
+      <CalendarPageClient today={today} />
     </HydrationBoundary>
   );
 }
