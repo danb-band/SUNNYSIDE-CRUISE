@@ -41,6 +41,9 @@ describe("updateSession", () => {
     expect(await redirectPath("/invite/other")).toBe("/login");
     expect(await redirectPath("/login")).toBeNull();
     expect(await redirectPath("/signup")).toBeNull();
+    expect(await redirectPath("/forgot-password")).toBeNull();
+    expect(await redirectPath("/reset-password?token_hash=token")).toBeNull();
+    expect(await redirectPath("/profile/password")).toBe("/login");
     expect(await redirectPath("/invite/accept?token=token")).toBeNull();
   });
 
@@ -50,6 +53,12 @@ describe("updateSession", () => {
     expect(await redirectPath("/signup")).toBe("/");
     expect(await redirectPath("/org/band/season")).toBeNull();
     expect(await redirectPath("/invite/accept?token=token")).toBeNull();
+  });
+
+  it("로그인했어도 비밀번호 찾기와 재설정 화면을 연다", async () => {
+    mockSession({ id: "user" });
+    expect(await redirectPath("/forgot-password")).toBeNull();
+    expect(await redirectPath("/reset-password?token_hash=token")).toBeNull();
   });
 
   it("요청의 쿠키로 세션을 확인한다", async () => {
