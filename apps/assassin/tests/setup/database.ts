@@ -14,11 +14,12 @@ declare module "vitest" {
 const appRoot = fileURLToPath(new URL("../../", import.meta.url));
 const readSql = (path: string) => readFileSync(`${appRoot}${path}`, "utf8");
 
-// Prisma 스키마로 표현되지 않는 트리거와 인덱스가 들어 있는 마이그레이션. 모두 재실행할 수 있다.
+// Prisma 스키마로 표현되지 않는 트리거, 인덱스, Realtime 설정이 들어 있는 마이그레이션. 모두 재실행할 수 있다.
 const MIGRATIONS = [
   "20260218090200_add_song_like.sql",
   "20260316000000_add_profile_real_name.sql",
   "20260407000000_org_invite_constraints_and_rls.sql",
+  "20270102000000_add_realtime_to_core_tables.sql",
 ];
 
 export default async function setup(project: TestProject) {
