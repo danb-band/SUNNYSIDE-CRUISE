@@ -6,6 +6,17 @@ Behavioral guidelines to reduce common LLM coding mistakes. Merge with project-s
 
 ---
 
+## 📐 아키텍처와 컨벤션 (MANDATORY)
+
+코드를 읽거나 수정하기 전에 아래 두 문서를 반드시 따른다. 자동으로 포함되지 않았다면 직접 읽는다.
+
+- 설계 의도: @.claude/docs/architecture-intent.md
+- 코드 컨벤션: @.claude/docs/conventions.md
+
+기존 코드가 문서와 다르면 문서를 기준으로 한다. 단, 작업 범위 밖의 코드는 고치지 말고 알린다.
+
+---
+
 ## ⛔ 작업 시작 전 필수 체크리스트 (MANDATORY — 코딩 전 반드시 확인)
 
 **코드를 한 줄도 작성하기 전에 아래를 순서대로 실행할 것.**
