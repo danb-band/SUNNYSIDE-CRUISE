@@ -53,10 +53,7 @@ export const useCommentForm = (props: UseCommentFormProps) => {
     let result;
     if (mode === "create") {
       // Validate without userId (it's added server-side)
-      const { userId: _u, ...schemaShape } = createCommentSchema.shape;
-      const formSchema = createCommentSchema.pick(
-        Object.fromEntries(Object.keys(schemaShape).map((k) => [k, true])) as Record<string, true>,
-      );
+      const formSchema = createCommentSchema.omit({ userId: true });
       result = formSchema.safeParse(formData);
     } else {
       result = updateCommentSchema.safeParse(formData);

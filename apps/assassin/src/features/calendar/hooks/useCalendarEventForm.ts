@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import {
   CalendarEventUpdatePayload,
   createCalendarEventSchema,
@@ -75,36 +75,31 @@ export const useCalendarEventForm = (props: UseCalendarEventFormProps) => {
     endDate: initialData.endDate ? new Date(initialData.endDate) : getDefaultEndDate(),
   });
 
-  const [startValue, setStartValue] = useState(() =>
-    formData.startDate ? toDateTimeLocalValue(formData.startDate) : "",
-  );
-  const [endValue, setEndValue] = useState(() =>
-    formData.endDate ? toDateTimeLocalValue(formData.endDate) : "",
-  );
+  const startValue = formData.startDate ? toDateTimeLocalValue(formData.startDate) : "";
+  const endValue = formData.endDate ? toDateTimeLocalValue(formData.endDate) : "";
 
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
 
-  // Sync startValue/endValue with formData.startDate/endDate
-  useEffect(() => {
-    if (formData.startDate) {
-      setStartValue(toDateTimeLocalValue(formData.startDate));
-    }
-  }, [formData.startDate]);
+  // 편집 중이 아닐 때만 서버에서 바뀐 값을 폼에 반영한다
+  const syncKey =
+    mode === "update" && !isDirty && !isSubmitting
+      ? JSON.stringify([
+          initialData.title,
+          initialData.location,
+          initialData.startDate && new Date(initialData.startDate).getTime(),
+          initialData.endDate && new Date(initialData.endDate).getTime(),
+        ])
+      : null;
+  const [prevSyncKey, setPrevSyncKey] = useState(syncKey);
 
-  useEffect(() => {
-    if (formData.endDate) {
-      setEndValue(toDateTimeLocalValue(formData.endDate));
-    }
-  }, [formData.endDate]);
-
-  // Update formData when initialData changes (for update mode)
-  useEffect(() => {
-    if (mode !== "update") return;
-    if (isDirty || isSubmitting) return;
-
-    if (initialData.title !== undefined || initialData.location !== undefined) {
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
+    if (
+      syncKey !== null &&
+      (initialData.title !== undefined || initialData.location !== undefined)
+    ) {
       setFormData((prev) => ({
         ...prev,
         title: initialData.title ?? prev.title,
@@ -114,15 +109,7 @@ export const useCalendarEventForm = (props: UseCalendarEventFormProps) => {
       }));
       setErrors({});
     }
-  }, [
-    initialData.title,
-    initialData.location,
-    initialData.startDate,
-    initialData.endDate,
-    isDirty,
-    isSubmitting,
-    mode,
-  ]);
+  }
 
   const validateField = useCallback(
     (field: keyof CalendarEventFormData, value: unknown): string | undefined => {
@@ -203,7 +190,6 @@ export const useCalendarEventForm = (props: UseCalendarEventFormProps) => {
 
   const updateStartValue = useCallback(
     (value: string) => {
-      setStartValue(value);
       setIsDirty(true);
       if (value) {
         try {
@@ -222,7 +208,6 @@ export const useCalendarEventForm = (props: UseCalendarEventFormProps) => {
 
   const updateEndValue = useCallback(
     (value: string) => {
-      setEndValue(value);
       setIsDirty(true);
       if (value) {
         try {

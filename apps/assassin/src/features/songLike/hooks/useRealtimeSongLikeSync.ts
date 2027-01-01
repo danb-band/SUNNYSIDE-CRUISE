@@ -42,8 +42,10 @@ export const useRealtimeSongLikeSync = (songId: string) => {
           queryClient.setQueryData(songLikeKeys.byUser(orgId, songId), likeId);
         } else if (affectedUserId !== undefined) {
           // 다른 유저의 이벤트 — likeCount만 업데이트
-          queryClient.setQueryData(songKeys.detail(orgId, songId), (old: Song | null | undefined) =>
-            old ? { ...old, likeCount: old.likeCount + delta } : old,
+          queryClient.setQueryData(
+            songKeys.detail(orgId, songId),
+            (old: Song | null | undefined) =>
+              old ? { ...old, likeCount: old.likeCount + delta } : old,
           );
           queryClient.setQueriesData<Song[]>({ queryKey: songKeys.byOrg(orgId) }, (old) =>
             old?.map((s) => (s.id === songId ? { ...s, likeCount: s.likeCount + delta } : s)),

@@ -39,7 +39,8 @@ export const useSongDragDrop = ({ seasonIds }: UseSongDragDropOptions) => {
   );
 
   const getSeasonSongs = useCallback(
-    (seasonId: string) => queryClient.getQueryData<Song[]>(songKeys.bySeason(orgId, seasonId)) ?? [],
+    (seasonId: string) =>
+      queryClient.getQueryData<Song[]>(songKeys.bySeason(orgId, seasonId)) ?? [],
     [orgId, queryClient],
   );
 

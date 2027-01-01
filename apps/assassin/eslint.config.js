@@ -4,6 +4,7 @@ import nextTs from "eslint-config-next/typescript";
 import tsParser from "@typescript-eslint/parser";
 
 const config = [
+  { ignores: ["src/generated/**"] },
   ...createBaseConfig(),
   ...nextVitals,
   ...nextTs,

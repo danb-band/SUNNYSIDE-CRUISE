@@ -6,6 +6,7 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   turbopack: {},
   output: "standalone",
+  deploymentId: process.env.DEPLOYMENT_ID,
 };
 
 export default withPWA({
