@@ -52,6 +52,8 @@ assassin/
 | Node | `.nvmrc` (로컬 `nvm use`, CI, Docker 이미지가 모두 읽음) |
 | pnpm | `package.json`의 `packageManager` |
 
+둘 다 정확한 버전을 적는다. 자동으로 올라가지 않으므로 패키지를 업데이트할 때 함께 올린다.
+
 ### 서버 준비
 
 - Docker와 Compose 2.30 이상, `127.0.0.1:3000`으로 전달하는 nginx
