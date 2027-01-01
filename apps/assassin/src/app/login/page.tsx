@@ -83,6 +83,12 @@ export default function LoginPage() {
                 required
                 className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
               />
+              <Link
+                href="/forgot-password"
+                className="block text-right text-sm text-blue-500 hover:text-blue-600"
+              >
+                비밀번호를 잊으셨나요?
+              </Link>
             </div>
             {error && <p className="text-sm text-red-500">{error}</p>}
             <Button
