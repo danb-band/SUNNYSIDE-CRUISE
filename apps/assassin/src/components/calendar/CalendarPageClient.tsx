@@ -27,7 +27,12 @@ type DialogState =
   | { type: "edit"; event: CalendarEvent }
   | { type: "delete"; event: CalendarEvent };
 
-export function CalendarPageClient() {
+interface CalendarPageClientProps {
+  /** 한국 기준 오늘 (YYYY-MM-DD). 서버와 브라우저가 같은 날짜를 쓰도록 서버에서 받는다. */
+  today: string;
+}
+
+export function CalendarPageClient({ today }: CalendarPageClientProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const pathname = usePathname();
@@ -35,9 +40,9 @@ export function CalendarPageClient() {
   // 항상 ?date= 파라미터가 있어야 함. 없으면 오늘 날짜로 맞춤
   const urlDate = useMemo(() => {
     const dateParam = searchParams?.get("date");
-    const d = dateParam ? new Date(dateParam) : new Date();
-    return isNaN(d.getTime()) ? new Date() : d;
-  }, [searchParams]);
+    const d = new Date(dateParam ?? today);
+    return isNaN(d.getTime()) ? new Date(today) : d;
+  }, [searchParams, today]);
 
   const year = urlDate.getFullYear();
   const month = urlDate.getMonth() + 1;
@@ -76,9 +81,9 @@ export function CalendarPageClient() {
   // ?date= 파라미터가 없으면 url에 강제로 넣음
   useEffect(() => {
     if (!searchParams?.has("date")) {
-      updateUrlParamQuietly(new Date());
+      updateUrlParamQuietly(urlDate);
     }
-  }, [searchParams, updateUrlParamQuietly]);
+  }, [searchParams, updateUrlParamQuietly, urlDate]);
 
   const handleMonthChange = (newMonth: Date) => {
     setCalendarMonth(newMonth);
@@ -137,6 +142,7 @@ export function CalendarPageClient() {
             <div className="flex-shrink-0">
               <Calendar
                 mode="single"
+                today={new Date(today)}
                 required
                 month={calendarMonth}
                 onMonthChange={handleMonthChange}
