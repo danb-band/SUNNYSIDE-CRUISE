@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { House, Youtube } from "lucide-react";
+import { House } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { LogoutButton } from "./LogoutButton";
 import ProfileButton from "./ProfileButton";
