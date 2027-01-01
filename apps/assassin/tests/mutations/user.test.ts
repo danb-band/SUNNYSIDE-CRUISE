@@ -13,12 +13,19 @@ const update = () => mutate(useUpdateProfile, payload);
 
 describeMutations([
   {
-    name: "[현재 동작: 이름이 담긴 파트, 댓글, 참석자는 갱신하지 않음] useUpdateProfile",
+    name: "useUpdateProfile",
     run: update,
     action: updateProfileAction,
     args: [payload],
     returns: updated,
-    effects: { "my profile": "updated" },
+    // 한 사람이 여러 밴드에 속할 수 있으므로 모든 밴드의 댓글을 다시 조회한다.
+    effects: {
+      "my profile": "updated",
+      "comments of song-1": "invalidated",
+      "comments of song-2": "invalidated",
+      "other: comments of song-1": "invalidated",
+      "other: comments of song-2": "invalidated",
+    },
   },
 ]);
 
