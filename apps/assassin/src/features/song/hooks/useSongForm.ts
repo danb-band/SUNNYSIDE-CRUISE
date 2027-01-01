@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { createSongSchema, updateSongSchema, SongUpdatePayload } from "../schema";
 
 export type SongFormData = {
@@ -49,30 +49,34 @@ export const useSongForm = (props: UseSongFormProps) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
 
-  useEffect(() => {
-    if (mode !== "update") return;
-    if (isDirty || isSubmitting) return;
+  // 편집 중이 아닐 때만 서버에서 바뀐 값을 폼에 반영한다
+  const syncKey =
+    mode === "update" && !isDirty && !isSubmitting
+      ? JSON.stringify([
+          initialData.seasonId,
+          initialData.name,
+          initialData.artist,
+          initialData.description,
+          initialData.youtubeUrl,
+          initialData.sortOrder,
+        ])
+      : null;
+  const [prevSyncKey, setPrevSyncKey] = useState(syncKey);
 
-    setFormData({
-      seasonId: initialData.seasonId || "",
-      name: initialData.name || "",
-      artist: initialData.artist || "",
-      description: initialData.description || "",
-      youtubeUrl: initialData.youtubeUrl || "",
-      sortOrder: initialData.sortOrder || 0,
-    });
-    setErrors({});
-  }, [
-    initialData.seasonId,
-    initialData.name,
-    initialData.artist,
-    initialData.description,
-    initialData.youtubeUrl,
-    initialData.sortOrder,
-    isDirty,
-    isSubmitting,
-    mode,
-  ]);
+  if (syncKey !== prevSyncKey) {
+    setPrevSyncKey(syncKey);
+    if (syncKey !== null) {
+      setFormData({
+        seasonId: initialData.seasonId || "",
+        name: initialData.name || "",
+        artist: initialData.artist || "",
+        description: initialData.description || "",
+        youtubeUrl: initialData.youtubeUrl || "",
+        sortOrder: initialData.sortOrder || 0,
+      });
+      setErrors({});
+    }
+  }
 
   const validateField = useCallback(
     (field: keyof SongFormData, value: unknown): string | undefined => {

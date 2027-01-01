@@ -112,11 +112,7 @@ async function hardDeleteSong(id: string, orgId: string, tx?: TransactionClient)
   });
 }
 
-async function hardDeleteSongsBySeasonId(
-  seasonId: string,
-  orgId: string,
-  tx?: TransactionClient,
-) {
+async function hardDeleteSongsBySeasonId(seasonId: string, orgId: string, tx?: TransactionClient) {
   const prismaClient = tx || prisma;
   await prismaClient.song.deleteMany({
     where: { seasonId, season: { orgId } },

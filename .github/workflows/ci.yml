@@ -17,8 +17,6 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -33,13 +31,8 @@ jobs:
           pnpm assassin exec next typegen
       - name: Type check
         run: pnpm assassin exec tsc --noEmit
-      - name: Lint changed files
-        working-directory: apps/assassin
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: |
-          git diff -z --name-only --diff-filter=ACMR --relative "$BASE_SHA...HEAD" -- 'src/*.ts' 'src/*.tsx' next.config.ts \
-            | xargs -0 -r pnpm exec eslint
+      - name: Lint
+        run: pnpm assassin lint
       # DB는 테스트가 Testcontainers로 직접 띄운다
       - name: Test
         run: pnpm assassin test
