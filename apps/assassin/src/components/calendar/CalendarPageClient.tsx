@@ -118,6 +118,7 @@ export function CalendarPageClient({ today }: CalendarPageClientProps) {
   };
 
   const openDelete = (event: CalendarEvent) => {
+    deleteMutation.reset();
     setDialogState({ type: "delete", event });
   };
 
@@ -125,10 +126,9 @@ export function CalendarPageClient({ today }: CalendarPageClientProps) {
     setDialogState({ type: "none" });
   };
 
-  const handleConfirmDelete = async () => {
+  const handleConfirmDelete = () => {
     if (dialogState.type !== "delete" || !dialogState.event?.id) return;
-    await deleteMutation.mutateAsync(dialogState.event.id);
-    closeDialogs();
+    deleteMutation.mutate(dialogState.event.id, { onSuccess: closeDialogs });
   };
 
   return (
@@ -268,6 +268,7 @@ export function CalendarPageClient({ today }: CalendarPageClientProps) {
         cancelLabel="취소"
         onConfirm={handleConfirmDelete}
         isConfirming={deleteMutation.isPending}
+        error={deleteMutation.isError && "일정을 삭제하지 못했습니다. 다시 시도해주세요."}
         tone="destructive"
         icon={<Trash2 className="h-4 w-4" />}
       />

@@ -32,6 +32,7 @@ export function extractYoutubeId(url: string): string | null {
 export function SongDetailContent({ song, onClose }: SongDetailContentProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDeleteFailed, setIsDeleteFailed] = useState(false);
 
   const { formState, isProcessing, handleSubmit, handleChangeField, handleDeleteSong } =
     useSongHandlers({
@@ -71,13 +72,15 @@ export function SongDetailContent({ song, onClose }: SongDetailContentProps) {
   };
 
   const handleRequestDelete = () => {
+    setIsDeleteFailed(false);
     setIsDeleteDialogOpen(true);
   };
 
   const handleConfirmDelete = async () => {
     const result = await handleDeleteSong(song.id);
-    setIsDeleteDialogOpen(false);
+    setIsDeleteFailed(!result.success);
     if (result.success) {
+      setIsDeleteDialogOpen(false);
       onClose();
     }
   };
@@ -258,6 +261,7 @@ export function SongDetailContent({ song, onClose }: SongDetailContentProps) {
         cancelLabel="취소"
         onConfirm={handleConfirmDelete}
         isConfirming={isProcessing}
+        error={isDeleteFailed && "곡을 삭제하지 못했습니다. 다시 시도해주세요."}
         icon={<Trash2 className="h-4 w-4" />}
       />
     </>

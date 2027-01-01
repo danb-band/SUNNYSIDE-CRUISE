@@ -38,6 +38,7 @@ export function CommentItem({ comment, isOwner }: CommentItemProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [isSaveFailed, setIsSaveFailed] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDeleteFailed, setIsDeleteFailed] = useState(false);
   const savedContentRef = useRef(comment.content);
 
   const { formState, handleSubmit, handleChangeField, handleDeleteComment, isProcessing } =
@@ -70,12 +71,14 @@ export function CommentItem({ comment, isOwner }: CommentItemProps) {
   }, [handleChangeField]);
 
   const handleRequestDelete = useCallback(() => {
+    setIsDeleteFailed(false);
     setIsDeleteDialogOpen(true);
   }, []);
 
   const handleConfirmDelete = useCallback(async () => {
-    await handleDeleteComment(comment.id, comment.songId);
-    setIsDeleteDialogOpen(false);
+    const result = await handleDeleteComment(comment.id, comment.songId);
+    setIsDeleteFailed(!result.success);
+    if (result.success) setIsDeleteDialogOpen(false);
   }, [handleDeleteComment, comment.id, comment.songId]);
 
   if (isEditing) {
@@ -185,6 +188,7 @@ export function CommentItem({ comment, isOwner }: CommentItemProps) {
         cancelLabel="취소"
         onConfirm={handleConfirmDelete}
         isConfirming={isProcessing}
+        error={isDeleteFailed && "댓글을 삭제하지 못했습니다. 다시 시도해주세요."}
         icon={<Trash2 className="h-4 w-4" />}
       />
     </>

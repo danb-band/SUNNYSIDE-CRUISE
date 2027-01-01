@@ -18,6 +18,7 @@ interface PlayerItemProps {
 export function PlayerItem({ player }: PlayerItemProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [isDeleteFailed, setIsDeleteFailed] = useState(false);
   const savedDataRef = useRef({ instrument: player.instrument, userId: player.userId });
 
   const { formState, handleSubmit, handleChangeField, handleDeletePlayer, isProcessing } =
@@ -54,12 +55,14 @@ export function PlayerItem({ player }: PlayerItemProps) {
   }, [handleChangeField]);
 
   const handleRequestDelete = useCallback(() => {
+    setIsDeleteFailed(false);
     setIsDeleteDialogOpen(true);
   }, []);
 
   const handleConfirmDelete = useCallback(async () => {
-    await handleDeletePlayer(player.id, player.songId);
-    setIsDeleteDialogOpen(false);
+    const result = await handleDeletePlayer(player.id, player.songId);
+    setIsDeleteFailed(!result.success);
+    if (result.success) setIsDeleteDialogOpen(false);
   }, [handleDeletePlayer, player.id, player.songId]);
 
   if (isEditing) {
@@ -186,6 +189,7 @@ export function PlayerItem({ player }: PlayerItemProps) {
         cancelLabel="취소"
         onConfirm={handleConfirmDelete}
         isConfirming={isProcessing}
+        error={isDeleteFailed && "연주자를 삭제하지 못했습니다. 다시 시도해주세요."}
         icon={<Trash2 className="h-4 w-4" />}
       />
     </>

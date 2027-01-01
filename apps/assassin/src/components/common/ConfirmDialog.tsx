@@ -20,6 +20,7 @@ interface ConfirmDialogProps {
   cancelLabel?: string;
   onConfirm: () => void | Promise<void>;
   isConfirming?: boolean;
+  error?: string | false;
   tone?: "destructive" | "default";
   icon?: ReactNode;
 }
@@ -33,6 +34,7 @@ export function ConfirmDialog({
   cancelLabel = "취소",
   onConfirm,
   isConfirming = false,
+  error,
   tone = "destructive",
   icon,
 }: ConfirmDialogProps) {
@@ -71,7 +73,8 @@ export function ConfirmDialog({
           </div>
         </DialogHeader>
 
-        <div className="px-4 sm:px-5 py-4">
+        <div className="px-4 sm:px-5 py-4 space-y-3">
+          {error && <p className="text-xs text-red-500">{error}</p>}
           <div className="flex flex-col sm:flex-row sm:justify-end gap-2">
             <Button
               type="button"
