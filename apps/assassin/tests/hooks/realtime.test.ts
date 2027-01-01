@@ -16,13 +16,16 @@ import {
 } from "@features/song/hooks/useRealtimeSongSync";
 import { songKeys } from "@features/song/queries/keys";
 import { useRealtimeSongLikeSync } from "@features/songLike/hooks/useRealtimeSongLikeSync";
+import { toggleSongLikeAction } from "@features/songLike/actions";
+import { useToggleLike } from "@features/songLike/mutations/useToggleLike";
 import { songLikeKeys } from "@features/songLike/queries/keys";
 import { getCurrentUserIdAction } from "@features/user/actions";
-import { client, ORG, renderInOrg, resetQueryCacheAfterEach } from "../helpers/queryCache";
+import { client, mutate, ORG, renderInOrg, resetQueryCacheAfterEach } from "../helpers/queryCache";
 import { describeRealtimeSync, mockRealtime } from "../helpers/realtime";
 
 const router = vi.hoisted(() => ({ refresh: vi.fn() }));
 vi.mock("@libs/supabase/client");
+vi.mock("@features/songLike/actions", () => ({ toggleSongLikeAction: vi.fn() }));
 vi.mock("@features/user/actions", () => ({ getCurrentUserIdAction: vi.fn() }));
 vi.mock("next/navigation", () => ({ useRouter: () => router }));
 
@@ -277,13 +280,32 @@ describe("useRealtimeSongLikeSync", () => {
     expect(state()).toEqual({ likeCount: 3, myLike: "old-like" });
   });
 
-  // 누른 탭에서는 mutation이 좋아요 수를 바꾼다.
-  it("[현재 동작] 내가 다른 탭에서 누르면 누른 상태만 바뀌고 좋아요 수는 그대로다", () => {
+  describe("내가 누르거나 취소하면", () => {
     const row = { id: "my-like", songId: "song-1", userId: "me" };
-    emit({ eventType: "INSERT", new: row, old: {} });
-    expect(state()).toEqual({ likeCount: 3, myLike: "my-like" });
-    emit({ eventType: "DELETE", new: {}, old: row });
-    expect(state()).toEqual({ likeCount: 3, myLike: null });
+    const liked = () => emit({ eventType: "INSERT", new: row, old: {} });
+    const unliked = () => emit({ eventType: "DELETE", new: {}, old: row });
+    beforeEach(() => client.setQueryData(myLike, null));
+
+    it("다른 탭의 상태와 좋아요 수를 함께 바꾼다", () => {
+      liked();
+      expect(state()).toEqual({ likeCount: 4, myLike: "my-like" });
+      unliked();
+      expect(state()).toEqual({ likeCount: 3, myLike: null });
+    });
+
+    it.each([
+      ["응답이 먼저 오면", ["응답", "이벤트"]],
+      ["이벤트가 먼저 오면", ["이벤트", "응답"]],
+    ])("누른 탭에 %s 좋아요 수를 한 번만 바꾼다", async (_name, order) => {
+      const toggle = (likeId: string | null) => {
+        vi.mocked(toggleSongLikeAction).mockResolvedValue({ likeId });
+        return mutate(() => useToggleLike("song-1"), undefined);
+      };
+      for (const step of order) await (step === "응답" ? toggle("my-like") : liked());
+      expect(state()).toEqual({ likeCount: 4, myLike: "my-like" });
+      for (const step of order) await (step === "응답" ? toggle(null) : unliked());
+      expect(state()).toEqual({ likeCount: 3, myLike: null });
+    });
   });
 
   it("다른 곡이면 무시한다", () => {
