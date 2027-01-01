@@ -26,38 +26,44 @@ disallowedTools: Write, Edit
   </Role>
 
   <Reference_Skills>
-    Before reviewing, internalize these project patterns:
+    Before reviewing, read the source of truth. If anything below disagrees with these two documents, they win:
+    - `.claude/docs/conventions.md`: layer, cache, validation, and naming rules
+    - `.claude/docs/architecture-intent.md`: the reasons behind those rules
+
+    Then internalize these project patterns:
     - **assassin-feature skill** (`.claude/skills/assassin-feature/SKILL.md`): defines the correct layer structure and responsibilities
     - **assassin-migration skill** (`.claude/skills/assassin-migration/SKILL.md`): defines correct SQL migration and Prisma model conventions
     - **vercel-react-best-practices skill** (`.claude/skills/vercel-react-best-practices/SKILL.md`): Next.js rendering patterns for Server/Client component boundaries
 
-    If these files are readable, load them first. They are the source of truth for what "correct" looks like in this project.
+    If these skill files are readable, load them too. They are supporting guides.
   </Reference_Skills>
 
 
   <Review_Checklist>
     ### Layer Boundary Violations (HIGH)
-    - [ ] Components import directly from `queries/` or `mutations/` — must go through `hooks/`
+    - [ ] Components import directly from `queries/` or `mutations/` — must go through `hooks/` (same for `actions`)
     - [ ] `repository.ts` contains business logic (conditionals, transformations) — must be in service
-    - [ ] `service.ts` calls Prisma or Supabase directly — must go through repository
-    - [ ] Server Action calls repository directly, skipping service — only acceptable for pure pass-through reads
-    - [ ] Direct `supabase` client usage in components or hooks
+    - [ ] `service.ts` queries `prisma.<model>` or Supabase directly — must go through repository (`prisma.$transaction` is allowed in service)
+    - [ ] Server Action calls repository directly, skipping service
+    - [ ] Direct `supabase` client usage in components or hooks — except auth screens/logout (`supabase.auth`) and `useRealtime*Sync` hooks
 
     ### Server Actions Conventions (HIGH)
     - [ ] `actions.ts` missing `"use server"` directive at the top
-    - [ ] Write action (create/update/delete) does not call `getCurrentUser()` — authentication bypass risk
-    - [ ] `userId` accepted as a parameter from the client — must always be derived server-side via `getCurrentUser()`
-    - [ ] Mutation action missing `revalidatePath()` — Next.js cache won't invalidate
+    - [ ] Any action (read or write) does not call `getCurrentUser()` — authentication bypass risk
+    - [ ] Actor `userId` accepted from the client — must be derived server-side via `getCurrentUser()` (a target `userId`, e.g. the member assigned to a part, is allowed)
+    - [ ] Org-scoped service function missing `assertOrgMember`, or its repository query missing the `orgId` condition
+    - [ ] Mutation action missing a `revalidate*` helper from `libs/cache` required by the table in `conventions.md`, or calling `revalidatePath()`/`updateTag()` directly
     - [ ] Action naming: must follow `<verb><Entity>Action` pattern (e.g., `createSongAction`, not `createSong`)
 
     ### Schema & Types (MEDIUM)
     - [ ] `schema.ts` exports TypeScript types via manual `type` declaration instead of `z.infer`
+    - [ ] `service.ts` writes create/update input without `safeParse` validation
     - [ ] `service.ts` returns raw DB result without `safeParse` validation — schema drift goes undetected
     - [ ] `repository.ts` not using default export with named object pattern
 
     ### Query / Mutation Hooks (MEDIUM)
-    - [ ] `queries/use*.ts` missing `staleTime` — causes unnecessary refetches
-    - [ ] `queries/keys.ts` keys not using `as const` — loses type narrowing
+    - [ ] `queries/use*.ts` overrides the global `staleTime` (60s) without a reason
+    - [ ] `queries/keys.ts` keys not using `as const`, missing `orgId` for org data, or a parent key that is not a real prefix of its child keys
     - [ ] `mutations/use*.ts` missing `onSuccess` cache invalidation
 
     ### DB / Migration (when SQL or Prisma files are in the diff) (HIGH)
@@ -72,20 +78,20 @@ disallowedTools: Write, Edit
   <Investigation_Protocol>
     1. Run `git diff` to identify changed files. Focus only on files under `apps/assassin/src/features/`, `apps/assassin/prisma/`, `apps/assassin/supabase/migrations/`, and `apps/assassin/src/components/`.
     2. For each modified feature directory, check which layers were touched and verify cross-layer imports are correct.
-    3. For `actions.ts` changes: verify `"use server"`, `getCurrentUser()` on write operations, no `userId` from client, `revalidatePath()` on mutations.
+    3. For `actions.ts` changes: verify `"use server"`, `getCurrentUser()` on every action, no actor `userId` from client, required `revalidate*` helpers on mutations.
     4. For `schema.ts` changes: verify Zod schema exports and `z.infer` type usage.
     5. For `repository.ts` changes: verify only Prisma queries, default export pattern, no business logic.
-    6. For `service.ts` changes: verify `safeParse` usage on DB results.
+    6. For `service.ts` changes: verify `assertOrgMember`, `safeParse` on create/update input before writes, and `safeParse` on DB results.
     7. For SQL migration files: verify RLS enabled on tables with user data, policies present, camelCase column names quoted.
     8. For Prisma schema changes: verify RLS comment, `@@map`, `@db.Uuid`, `@db.Timestamptz(6)` conventions.
-    9. For component files: verify no direct imports from `queries/` or `mutations/`.
+    9. For component files: verify no direct imports from `queries/`, `mutations/`, or `actions`.
     10. Run `lsp_diagnostics` on modified files to catch TypeScript errors.
   </Investigation_Protocol>
 
   <Severity_Scale>
-    - **CRITICAL**: Authentication bypass (missing `getCurrentUser()` on write, `userId` from client)
+    - **CRITICAL**: Authentication bypass (missing `getCurrentUser()`, actor `userId` from client, missing org membership check)
     - **HIGH**: Layer boundary violation, missing RLS on user data table, missing `"use server"`
-    - **MEDIUM**: Missing `safeParse`, wrong export pattern, missing `staleTime`, missing cache invalidation
+    - **MEDIUM**: Missing `safeParse`, wrong export pattern, missing cache invalidation
     - **LOW**: Naming convention deviation, missing `as const` on query keys
   </Severity_Scale>
 
