@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Loader2 } from "lucide-react";
 import { createMemorySupabaseClient } from "@libs/supabase/client";
@@ -24,11 +24,17 @@ export function ForgotPasswordForm({ userEmail }: ForgotPasswordFormProps) {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
 
+  // 메일 앱에 다녀오는 동안 타이머가 멈출 수 있으므로, 남은 시간은 현재 시각으로 계산한다.
+  const resendAt = useRef(0);
+  const isCoolingDown = cooldown > 0;
+
   useEffect(() => {
-    if (cooldown === 0) return;
-    const timer = setTimeout(() => setCooldown(cooldown - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [cooldown]);
+    if (!isCoolingDown) return;
+    const timer = setInterval(() => {
+      setCooldown(Math.max(0, Math.ceil((resendAt.current - Date.now()) / 1000)));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [isCoolingDown]);
 
   const sendEmail = async () => {
     setError("");
@@ -41,6 +47,7 @@ export function ForgotPasswordForm({ userEmail }: ForgotPasswordFormProps) {
       return;
     }
     setIsSent(true);
+    resendAt.current = Date.now() + RESEND_COOLDOWN_SECONDS * 1000;
     setCooldown(RESEND_COOLDOWN_SECONDS);
   };
 
@@ -84,12 +91,18 @@ export function ForgotPasswordForm({ userEmail }: ForgotPasswordFormProps) {
             type="button"
             variant="outline"
             onClick={sendEmail}
-            disabled={isLoading || cooldown > 0}
+            disabled={isLoading || isCoolingDown}
             className="w-full border-slate-200 dark:border-slate-700"
           >
-            {cooldown > 0 ? `다시 보내기 (${cooldown}초)` : "다시 보내기"}
+            {isCoolingDown ? `다시 보내기 (${cooldown}초)` : "다시 보내기"}
           </Button>
-          <Button type="button" variant="ghost" onClick={handleEditEmail} className="w-full">
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={handleEditEmail}
+            disabled={isLoading}
+            className="w-full"
+          >
             이메일 다시 입력
           </Button>
         </div>
