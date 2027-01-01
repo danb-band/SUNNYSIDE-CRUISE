@@ -16,7 +16,7 @@ export const useToggleRsvp = (eventId: string) => {
         rsvpKeys.byUser(orgId, eventId),
       );
 
-      const nextStatus = previousStatus === "ATTENDING" ? "NOT_ATTENDING" : "ATTENDING";
+      const nextStatus = previousStatus === "ATTENDING" ? null : "ATTENDING";
       queryClient.setQueryData(rsvpKeys.byUser(orgId, eventId), nextStatus);
 
       return { previousStatus };
@@ -24,6 +24,9 @@ export const useToggleRsvp = (eventId: string) => {
     onError: (_err, _variables, context) => {
       if (context?.previousStatus !== undefined) {
         queryClient.setQueryData(rsvpKeys.byUser(orgId, eventId), context.previousStatus);
+      } else {
+        // 되돌릴 값이 없으면 비우고 다시 조회한다. onMutate에서 첫 조회를 취소했을 수 있다.
+        queryClient.resetQueries({ queryKey: rsvpKeys.byUser(orgId, eventId) });
       }
     },
     onSuccess: () => {

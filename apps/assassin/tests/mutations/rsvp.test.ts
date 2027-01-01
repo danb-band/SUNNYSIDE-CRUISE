@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 import { act, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { toggleRsvpAction } from "@features/rsvp/actions";
+import { getUserRsvpStatusAction, toggleRsvpAction } from "@features/rsvp/actions";
 import { useToggleRsvp } from "@features/rsvp/mutations/useToggleRsvp";
 import { rsvpKeys } from "@features/rsvp/queries/keys";
+import { useUserRsvpStatus } from "@features/rsvp/queries/useUserRsvpStatus";
 import {
   client,
   describeMutations,
@@ -13,7 +14,10 @@ import {
   resetQueryCacheAfterEach,
 } from "../helpers/queryCache";
 
-vi.mock("@features/rsvp/actions", () => ({ toggleRsvpAction: vi.fn() }));
+vi.mock("@features/rsvp/actions", () => ({
+  getUserRsvpStatusAction: vi.fn(),
+  toggleRsvpAction: vi.fn(),
+}));
 
 const useToggle = () => useToggleRsvp("event-1");
 const key = rsvpKeys.byUser(ORG, "event-1");
@@ -61,18 +65,28 @@ describe("useToggleRsvp의 낙관적 업데이트", () => {
   );
 
   // 서버는 참석을 취소하면 응답을 지운다(null).
-  it("[현재 동작] 참석에서 누르면 응답 없음이 아니라 불참으로 바꾸고, 실패하면 되돌린다", async () => {
+  it("참석에서 누르면 바로 응답 없음으로 바꾸고, 실패하면 되돌린다", async () => {
     client.setQueryData(key, "ATTENDING");
     const { fail } = await startToggle();
-    expect(status()).toBe("NOT_ATTENDING");
+    expect(status()).toBeNull();
     await fail();
     expect(status()).toBe("ATTENDING");
   });
 
-  it("[현재 동작] 참석 여부를 불러오기 전에 누르면 실패해도 참석으로 남는다", async () => {
+  it("참석 여부를 불러오기 전에 눌렀다가 실패하면 비운다", async () => {
+    const { fail } = await startToggle();
+    expect(status()).toBe("ATTENDING");
+    await fail();
+    expect(status()).toBeUndefined();
+  });
+
+  it("첫 조회 중에 눌렀다가 실패하면 참석 여부를 다시 조회한다", async () => {
+    vi.mocked(getUserRsvpStatusAction).mockReturnValueOnce(new Promise(() => {}));
+    vi.mocked(getUserRsvpStatusAction).mockResolvedValue("NOT_ATTENDING");
+    renderInOrg(() => useUserRsvpStatus("event-1"));
     const { fail } = await startToggle();
     await fail();
-    expect(status()).toBe("ATTENDING");
+    await waitFor(() => expect(status()).toBe("NOT_ATTENDING"));
   });
 
   it("진행 중이던 조회 결과가 먼저 바꾼 값을 덮어쓰지 않는다", async () => {
