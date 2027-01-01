@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
+    "test": "vitest run",
     "db:pull": "export $(grep -v '^#' .env.local | xargs) && prisma db pull",
     "db:generate": "prisma generate"
   },
@@ -41,12 +42,14 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
+    "@testcontainers/postgresql": "^12.2.4",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "dotenv": "^18.0.10",
     "global-eslint": "workspace:^",
     "prisma": "^7.10.1",
     "tailwindcss": "^4.3.5",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }

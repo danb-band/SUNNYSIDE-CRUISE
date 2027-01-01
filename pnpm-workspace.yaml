@@ -4,6 +4,9 @@ packages:
 
 allowBuilds:
   "@prisma/engines": false
+  cpu-features: false
   esbuild: false
   pnpm: true
   prisma: false
+  protobufjs: false
+  ssh2: false
