@@ -143,19 +143,11 @@ describe("CommentService", () => {
       );
     });
 
-    it("[현재 동작] 빈 내용은 저장된 뒤에야 실패하고, 이후 곡의 댓글 목록 전체가 실패한다", async () => {
-      await expect(create(member.id, mine.song.id, "")).rejects.toThrow(
-        "Invalid comment response from DB",
+    it("잘못된 입력은 저장하지 않는다", async () => {
+      await expectRejectedWithoutChange(
+        () => create(member.id, mine.song.id, ""),
+        "Invalid comment input",
       );
-      expect(await prisma.comment.count({ where: { content: "" } })).toBe(1);
-
-      const { getCommentsBySongId, getCommentsBySongIdPaginated } = CommentService;
-      await expect(getCommentsBySongId(mine.song.id, member.id, mine.org.id)).rejects.toThrow(
-        "Invalid comment responses from DB",
-      );
-      await expect(
-        getCommentsBySongIdPaginated(mine.song.id, 10, member.id, mine.org.id),
-      ).rejects.toThrow("Invalid paginated comments response from DB");
     });
   });
 

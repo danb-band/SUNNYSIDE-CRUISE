@@ -125,15 +125,12 @@ describe("SongService", () => {
       );
     });
 
-    it("[현재 동작] 잘못된 URL은 저장된 뒤에야 실패하고, 이후 시즌의 곡 목록 전체가 실패한다", async () => {
-      await expect(
-        SongService.createSong({ ...input(member.id), youtubeUrl: "잘못된 주소" }, mine.org.id),
-      ).rejects.toThrow("Invalid song response from DB");
-
-      expect(await prisma.song.count({ where: { youtubeUrl: "잘못된 주소" } })).toBe(1);
-      await expect(
-        SongService.getSongsBySeasonId(mine.season.id, mine.org.id, member.id),
-      ).rejects.toThrow("Invalid song responses from DB");
+    it("잘못된 입력은 저장하지 않는다", async () => {
+      await expectRejectedWithoutChange(
+        () =>
+          SongService.createSong({ ...input(member.id), youtubeUrl: "잘못된 주소" }, mine.org.id),
+        "Invalid song input",
+      );
     });
   });
 
@@ -171,12 +168,15 @@ describe("SongService", () => {
       );
     });
 
-    it("[현재 동작] 잘못된 URL로 저장된 곡은 올바른 URL로도 고칠 수 없다", async () => {
+    it("잘못된 URL로 저장된 곡은 URL을 바로잡을 때만 수정할 수 있다", async () => {
       const song = await createSong(mine.season.id, mine.owner.id, { youtubeUrl: "잘못된 주소" });
       await expectRejectedWithoutChange(
-        () => update({ youtubeUrl: "https://youtu.be/fixed" }, song.id),
+        () => update({ name: "개명" }, song.id),
         "Invalid song data",
       );
+      const fixed = { youtubeUrl: "https://youtu.be/fixed" };
+      expect(await update(fixed, song.id)).toMatchObject(fixed);
+      expect(await findSong(song.id)).toMatchObject({ ...fixed, name: "곡" });
     });
 
     it("다른 밴드의 곡과 삭제된 곡은 수정할 수 없다", async () => {
