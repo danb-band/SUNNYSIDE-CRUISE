@@ -23,7 +23,8 @@ if [ ! -f "config.toml" ]; then
   supabase init
 fi
 
-# Start local Supabase
+# Start local Supabase. 마이그레이션에 필요한 테이블을 Prisma가 만들기 전이므로 자동 적용을 끄고 아래에서 직접 적용한다
+export SUPABASE_DB_MIGRATIONS_ENABLED=false
 if [[ "$docker_endpoint" == *"/.colima/"* ]]; then
   echo "Detected Colima Docker socket. Starting Supabase with '-x vector' to avoid docker.sock mount issue."
   supabase start -x vector
@@ -110,7 +111,7 @@ for migration in "$SCRIPT_DIR/migrations"/*.sql; do
 done
 
 # Apply Prisma schema (explicitly use local DB URL so prisma.config.ts doesn't fall back to remote)
-DATABASE_URL="$local_db_url" DIRECT_URL="$local_db_url" pnpm exec prisma db push
+(cd "$SCRIPT_DIR/.." && DATABASE_URL="$local_db_url" DIRECT_URL="$local_db_url" pnpm exec prisma db push)
 
 # Ensure realtime publication + replica identity for core tables
 cat <<'SQL' | docker exec -i "$db_container" psql -U postgres -d postgres
@@ -177,8 +178,8 @@ JOIN (VALUES
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, "realName" = EXCLUDED."realName";
 
 -- Seasons (4개, 1-3 archived)
-INSERT INTO season (id, name, "sortOrder", "isArchived")
-SELECT gen_random_uuid(), v.name, v.sort_order, v.archived
+INSERT INTO season (id, "orgId", name, "sortOrder", "isArchived")
+SELECT gen_random_uuid(), '00000000-0000-0000-0000-000000000001'::uuid, v.name, v.sort_order, v.archived
 FROM (VALUES
   ('Season 1', 1, true),
   ('Season 2', 2, true),
@@ -316,8 +317,8 @@ BEGIN
 END $$;
 
 -- Calendar events (8개: 합주 4 + 공연 4)
-INSERT INTO calendar_event (id, title, location, "startDate", "endDate")
-SELECT gen_random_uuid(), v.title, v.location, v.start_date::timestamptz, v.end_date::timestamptz
+INSERT INTO calendar_event (id, "orgId", title, location, "startDate", "endDate")
+SELECT gen_random_uuid(), '00000000-0000-0000-0000-000000000001'::uuid, v.title, v.location, v.start_date::timestamptz, v.end_date::timestamptz
 FROM (VALUES
   ('합주 #1',       '합주실 A',       now() - interval '60 days', now() - interval '60 days' + interval '3 hours'),
   ('합주 #2',       '합주실 B',       now() - interval '30 days', now() - interval '30 days' + interval '3 hours'),
@@ -386,7 +387,7 @@ SELECT
   gen_random_uuid(),
   '00000000-0000-0000-0000-000000000001',
   u.id,
-  CASE WHEN u.email = 'demo@local.test' THEN 'OWNER'::"OrgRole" ELSE 'MEMBER'::"OrgRole" END
+  CASE WHEN u.email = 'demo@local.test' THEN 'OWNER'::org_role ELSE 'MEMBER'::org_role END
 FROM auth.users u
 WHERE u.email LIKE '%@local.test'
 ON CONFLICT ("orgId", "userId") DO NOTHING;
