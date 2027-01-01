@@ -81,10 +81,10 @@ describe("SeasonRepository", () => {
       });
     });
 
-    it("[현재 동작] 수정해도 updatedAt이 바뀌지 않는다", async () => {
+    it("수정하면 updatedAt을 갱신한다", async () => {
       const season = await createSeason(mine.org.id, { updatedAt: PAST });
       const updated = await SeasonRepository.updateSeason(season.id, mine.org.id, { name: "수정" });
-      expect(updated.updatedAt).toEqual(PAST);
+      expect(updated.updatedAt.getTime()).toBeGreaterThan(PAST.getTime());
     });
   });
 

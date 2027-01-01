@@ -94,10 +94,10 @@ describe("OrgRepository", () => {
       expect(await OrgRepository.getOrgById(other.org.id)).toMatchObject({ name: "밴드" });
     });
 
-    it("[현재 동작] updateOrg는 updatedAt을 바꾸지 않는다", async () => {
+    it("updateOrg는 updatedAt을 갱신한다", async () => {
       const org = await createOrg({ updatedAt: PAST });
       const updated = await OrgRepository.updateOrg(org.id, { name: "개명" });
-      expect(updated.updatedAt).toEqual(PAST);
+      expect(updated.updatedAt.getTime()).toBeGreaterThan(PAST.getTime());
     });
 
     it("hardDeleteOrg는 멤버와 초대를 함께 삭제한다", async () => {
@@ -188,13 +188,13 @@ describe("OrgRepository", () => {
       });
     });
 
-    it("[현재 동작] updateMemberRole은 updatedAt을 바꾸지 않는다", async () => {
+    it("updateMemberRole은 updatedAt을 갱신한다", async () => {
       const user = await createUser();
       await prisma.orgMember.create({
         data: { orgId: mine.org.id, userId: user.id, role: "MEMBER", updatedAt: PAST },
       });
       const updated = await OrgRepository.updateMemberRole(mine.org.id, user.id, "OWNER");
-      expect(updated.updatedAt).toEqual(PAST);
+      expect(updated.updatedAt.getTime()).toBeGreaterThan(PAST.getTime());
     });
 
     it("removeMember는 해당 밴드의 멤버십만 지운다", async () => {
@@ -388,10 +388,10 @@ describe("OrgRepository", () => {
       });
     });
 
-    it("[현재 동작] updateInvitationStatus는 updatedAt을 바꾸지 않는다", async () => {
+    it("updateInvitationStatus는 updatedAt을 갱신한다", async () => {
       const { id } = await createInvitation(mine.org.id, { updatedAt: PAST });
       const updated = await OrgRepository.updateInvitationStatus(id, "CANCELLED");
-      expect(updated.updatedAt).toEqual(PAST);
+      expect(updated.updatedAt.getTime()).toBeGreaterThan(PAST.getTime());
     });
 
     it("상태 변경 함수는 전달받은 트랜잭션과 함께 롤백된다", async () => {

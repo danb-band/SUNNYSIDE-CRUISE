@@ -26,7 +26,7 @@ model Comment {
   songId    String    @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   content   String
   createdAt DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
   deletedAt DateTime? @db.Timestamptz(6)
   userId    String    @db.Uuid
   profile   Profile   @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
@@ -42,7 +42,7 @@ model Player {
   userId     String    @map("user_id") @db.Uuid
   instrument String
   createdAt  DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt  DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
   deletedAt  DateTime? @db.Timestamptz(6)
   profile    Profile   @relation(fields: [userId], references: [id], onDelete: NoAction, onUpdate: NoAction)
   song       Song      @relation(fields: [songId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "players_song_id_fkey")
@@ -57,10 +57,10 @@ model Season {
   sortOrder  BigInt
   isArchived Boolean
   createdAt  DateTime @default(now()) @db.Timestamptz(6)
-  updatedAt  DateTime @default(now()) @db.Timestamptz(6)
-  orgId      String?  @db.Uuid
+  updatedAt  DateTime @default(now()) @updatedAt @db.Timestamptz(6)
+  orgId      String   @db.Uuid
   song       Song[]
-  org        Org?     @relation(fields: [orgId], references: [id])
+  org        Org      @relation(fields: [orgId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@map("season")
 }
@@ -75,7 +75,7 @@ model Song {
   youtubeUrl  String
   sortOrder   BigInt
   createdAt   DateTime   @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime   @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime   @default(now()) @updatedAt @db.Timestamptz(6)
   deletedAt   DateTime?  @db.Timestamptz(6)
   userId      String     @db.Uuid
   likeCount   Int        @default(0)
@@ -95,11 +95,11 @@ model CalendarEvent {
   startDate DateTime             @db.Timestamptz(6)
   endDate   DateTime             @db.Timestamptz(6)
   createdAt DateTime             @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime             @default(now()) @db.Timestamptz(6)
-  orgId     String?              @db.Uuid
+  updatedAt DateTime             @default(now()) @updatedAt @db.Timestamptz(6)
+  orgId     String               @db.Uuid
   rsvp      CalendarEventRsvp[]
   eventSong CalendarEventSong[]
-  org       Org?                 @relation(fields: [orgId], references: [id])
+  org       Org                  @relation(fields: [orgId], references: [id], onDelete: NoAction, onUpdate: NoAction)
 
   @@map("calendar_event")
 }
@@ -155,7 +155,7 @@ model Org {
   name           String
   slug           String          @unique
   createdAt      DateTime        @default(now()) @db.Timestamptz(6)
-  updatedAt      DateTime        @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime        @default(now()) @updatedAt @db.Timestamptz(6)
   members        OrgMember[]
   invitations    OrgInvitation[]
   seasons        Season[]
@@ -170,7 +170,7 @@ model OrgMember {
   userId    String    @db.Uuid
   role      OrgRole
   createdAt DateTime  @default(now()) @db.Timestamptz(6)
-  updatedAt DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt DateTime  @default(now()) @updatedAt @db.Timestamptz(6)
   org       Org       @relation(fields: [orgId], references: [id], onDelete: Cascade)
   profile   Profile   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
@@ -188,7 +188,7 @@ model OrgInvitation {
   expiresAt   DateTime         @db.Timestamptz(6)
   emailSentAt DateTime?        @db.Timestamptz(6)
   createdAt   DateTime         @default(now()) @db.Timestamptz(6)
-  updatedAt   DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime         @default(now()) @updatedAt @db.Timestamptz(6)
   org         Org              @relation(fields: [orgId], references: [id], onDelete: Cascade)
 
   @@map("org_invitation")

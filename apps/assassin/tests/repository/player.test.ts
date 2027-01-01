@@ -129,12 +129,12 @@ describe("PlayerRepository", () => {
       expect(updated.songId).toBe(other.song.id);
     });
 
-    it("[현재 동작] 수정해도 updatedAt이 바뀌지 않는다", async () => {
+    it("수정하면 updatedAt을 갱신한다", async () => {
       const player = await createPlayer(mine.song.id, mine.owner.id, { updatedAt: PAST });
       const updated = await PlayerRepository.updatePlayer(player.id, mine.org.id, {
         instrument: "DRUM",
       });
-      expect(updated.updatedAt).toEqual(PAST);
+      expect(updated.updatedAt.getTime()).toBeGreaterThan(PAST.getTime());
     });
   });
 

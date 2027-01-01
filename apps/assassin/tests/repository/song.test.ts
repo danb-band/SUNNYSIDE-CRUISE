@@ -193,10 +193,10 @@ describe("SongRepository", () => {
       expect(updated.seasonId).toBe(other.season.id);
     });
 
-    it("[현재 동작] 수정해도 updatedAt이 바뀌지 않는다", async () => {
+    it("수정하면 updatedAt을 갱신한다", async () => {
       const song = await createSong(mine.season.id, mine.owner.id, { updatedAt: PAST });
       const updated = await SongRepository.updateSong(song.id, mine.org.id, { name: "개명" });
-      expect(updated.updatedAt).toEqual(PAST);
+      expect(updated.updatedAt.getTime()).toBeGreaterThan(PAST.getTime());
     });
   });
 
