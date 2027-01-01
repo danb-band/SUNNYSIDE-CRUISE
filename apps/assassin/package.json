@@ -43,10 +43,12 @@
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
     "@testcontainers/postgresql": "^12.2.4",
+    "@testing-library/react": "^16.3.3",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "dotenv": "^18.0.10",
     "global-eslint": "workspace:^",
+    "jsdom": "^31.3.0",
     "prisma": "^7.10.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2",
