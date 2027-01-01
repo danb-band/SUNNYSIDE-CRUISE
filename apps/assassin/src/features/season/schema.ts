@@ -9,7 +9,8 @@ export const createSeasonSchema = z.object({
   isArchived: z.boolean().default(false),
 });
 
-export const updateSeasonSchema = createSeasonSchema.partial();
+// partial()은 default를 없애지 않으므로, 생략한 isArchived가 false로 채워지지 않게 default 없이 다시 정의한다.
+export const updateSeasonSchema = createSeasonSchema.extend({ isArchived: z.boolean() }).partial();
 
 // 출력값 스키마 (DB 응답)
 export const seasonSchema = createSeasonSchema.extend(dbSchemaWithoutDeletedAt.shape);

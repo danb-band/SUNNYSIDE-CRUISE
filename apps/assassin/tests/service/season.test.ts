@@ -93,22 +93,17 @@ describe("SeasonService", () => {
       expect(await findSeason(season.id)).toMatchObject({ name: "봄", orgId: mine.org.id });
     });
 
-    // 사양은 OWNER 전용이다. #200
-    it("[현재 동작] 일반 멤버도 시즌을 만들 수 있다", async () => {
-      await expect(
-        SeasonService.createSeason(input, mine.org.id, member.id),
-      ).resolves.toMatchObject(input);
+    it("일반 멤버는 만들 수 없다", async () => {
+      await expectRejectedWithoutChange(
+        () => SeasonService.createSeason(input, mine.org.id, member.id),
+        "OWNER 이상의 권한이 필요합니다.",
+      );
     });
 
-    it("[현재 동작] 빈 이름은 저장된 뒤에야 실패하고, 이후 시즌 목록 전체가 실패한다", async () => {
-      const { org, owner } = mine;
-      await expect(
-        SeasonService.createSeason({ ...input, name: "" }, org.id, owner.id),
-      ).rejects.toThrow("Invalid season response from DB");
-
-      expect(await prisma.season.count({ where: { orgId: org.id, name: "" } })).toBe(1);
-      await expect(SeasonService.getAllSeasons(org.id, owner.id)).rejects.toThrow(
-        "Invalid season responses from DB",
+    it("잘못된 입력은 저장하지 않는다", async () => {
+      await expectRejectedWithoutChange(
+        () => SeasonService.createSeason({ ...input, name: "" }, mine.org.id, mine.owner.id),
+        "Invalid season input",
       );
     });
   });
@@ -132,17 +127,17 @@ describe("SeasonService", () => {
       );
     });
 
-    // 사양은 OWNER 전용이다. #200
-    it("[현재 동작] 일반 멤버도 시즌을 수정할 수 있다", async () => {
-      await SeasonService.updateSeason(mine.season.id, mine.org.id, { name: "수정" }, member.id);
-      expect(await findSeason(mine.season.id)).toMatchObject({ name: "수정" });
+    it("일반 멤버는 수정할 수 없다", async () => {
+      await expectRejectedWithoutChange(
+        () => SeasonService.updateSeason(mine.season.id, mine.org.id, { name: "수정" }, member.id),
+        "OWNER 이상의 권한이 필요합니다.",
+      );
     });
 
-    // #199
-    it("[현재 동작] 보관된 시즌의 이름만 바꿔도 보관이 풀린다", async () => {
+    it("보관된 시즌의 이름만 바꾸면 보관 상태를 유지한다", async () => {
       const season = await createSeason(mine.org.id, { isArchived: true });
       await SeasonService.updateSeason(season.id, mine.org.id, { name: "수정" }, mine.owner.id);
-      expect(await findSeason(season.id)).toMatchObject({ name: "수정", isArchived: false });
+      expect(await findSeason(season.id)).toMatchObject({ name: "수정", isArchived: true });
     });
   });
 

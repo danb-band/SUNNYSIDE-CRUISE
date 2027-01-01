@@ -20,9 +20,8 @@ describe("season schema", () => {
     expect(invalidFields(updateSeasonSchema, { name: "" })).toEqual(["name"]);
   });
 
-  // partial()이 default를 없애지 않아, 보관된 시즌의 이름만 바꿔도 보관이 풀린다.
-  it("[현재 동작] 수정할 때 isArchived를 생략하면 false로 채운다", () => {
-    expect(updateSeasonSchema.parse({ name: "여름" })).toEqual({ name: "여름", isArchived: false });
+  it("수정할 때 isArchived를 생략하면 채우지 않는다", () => {
+    expect(updateSeasonSchema.parse({ name: "여름" })).toEqual({ name: "여름" });
   });
 
   it("DB 응답의 bigint sortOrder를 number로 바꾼다", () => {
