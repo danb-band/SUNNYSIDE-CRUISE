@@ -1,0 +1,15 @@
+.git
+.github
+.claude
+.omc
+config
+**/node_modules
+**/.next
+**/.env
+**/.env.*
+**/*.tsbuildinfo
+**/*.md
+**/src/generated
+apps/assassin/supabase
+apps/ymm/src
+apps/ymm/tests
