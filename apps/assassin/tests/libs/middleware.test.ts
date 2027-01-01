@@ -70,8 +70,15 @@ describe("updateSession", () => {
     expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 
-  it("[현재 동작] 다른 화면으로 보낼 때는 갱신된 세션 쿠키가 빠진다", async () => {
-    mockSession({ id: "user" }, { refresh: true });
-    expect((await visit("/login")).cookies.get("session")).toBeUndefined();
+  it.each([
+    ["로그인 화면에서 홈으로", { id: "user" }, "/login", "/"],
+    ["만료된 세션을 로그인 화면으로", null, "/org/band/season", "/login"],
+  ])("%s 보낼 때도 갱신된 세션 쿠키를 담는다", async (_name, user, from, to) => {
+    mockSession(user, { refresh: true });
+    const response = await visit(from);
+    expect(response.status).toBe(307);
+    expect(new URL(response.headers.get("location")!).pathname).toBe(to);
+    expect(response.cookies.get("session")).toMatchObject({ value: "new", path: "/", maxAge: 60 });
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
   });
 });

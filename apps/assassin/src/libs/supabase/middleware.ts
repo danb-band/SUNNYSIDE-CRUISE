@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 
 export const updateSession = async (request: NextRequest) => {
   let supabaseResponse = NextResponse.next({ request });
+  let sessionHeaders: Record<string, string> = {};
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -20,6 +21,7 @@ export const updateSession = async (request: NextRequest) => {
           cookiesToSet.forEach(({ name, value, options }) => {
             supabaseResponse.cookies.set(name, value, options);
           });
+          sessionHeaders = headers;
           Object.entries(headers).forEach(([key, value]) => {
             supabaseResponse.headers.set(key, value);
           });
@@ -32,20 +34,25 @@ export const updateSession = async (request: NextRequest) => {
     data: { user },
   } = await supabase.auth.getUser();
 
+  // 이번 요청에서 갱신된 세션 쿠키와, 그 응답이 캐시되지 않게 하는 헤더를 함께 옮긴다.
+  const redirectTo = (path: string) => {
+    const url = request.nextUrl.clone();
+    url.pathname = path;
+    const response = NextResponse.redirect(url, { headers: sessionHeaders });
+    supabaseResponse.cookies.getAll().forEach((cookie) => response.cookies.set(cookie));
+    return response;
+  };
+
   const { pathname } = request.nextUrl;
   const isAuthPage = pathname === "/login" || pathname === "/signup";
   const isPublicPage = isAuthPage || pathname.startsWith("/invite/accept");
 
   if (!user && !isPublicPage) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/login";
-    return NextResponse.redirect(url);
+    return redirectTo("/login");
   }
 
   if (user && isAuthPage) {
-    const url = request.nextUrl.clone();
-    url.pathname = "/";
-    return NextResponse.redirect(url);
+    return redirectTo("/");
   }
 
   return supabaseResponse;
