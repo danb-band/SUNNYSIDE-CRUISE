@@ -19,7 +19,7 @@ This project uses **two schema sources of truth** that must stay in sync:
 | `apps/assassin/prisma/schema.prisma` | Prisma ORM model definitions (TypeScript types + query client) |
 | `apps/assassin/supabase/migrations/*.sql` | Actual DDL applied to the Supabase Postgres DB |
 
-Prisma does **not** generate or apply migrations here — SQL migrations are written by hand and applied via the Supabase CLI. Prisma then introspects the DB to stay in sync.
+Prisma does **not** generate or apply migrations here — SQL migrations are written by hand. Locally they are applied by `setup-local-supabase.sh`; in production the deploy workflow applies them when `main` is updated. Prisma then introspects the DB to stay in sync.
 
 ---
 
@@ -42,13 +42,22 @@ Add the corresponding Prisma model(s) to mirror the new table(s). The Prisma mod
 ### 3. Apply locally & regenerate the Prisma client
 
 ```bash
-# Apply the migration to the local Supabase DB
-cd apps/assassin
-supabase db push          # OR: supabase migration up
+# Apply the migration to the local Supabase DB (Docker must be running)
+bash apps/assassin/supabase/setup-local-supabase.sh
 
 # Regenerate Prisma client from the updated DB schema
 pnpm --filter assassin db:generate
 ```
+
+The script re-runs every migration file and ignores SQL errors, so check its output for errors from your new file.
+
+**Never run `supabase db push` by hand.** Without `--local` it targets the linked remote DB, which can be production.
+
+### 4. Production
+
+Merging to `main` applies new migration files automatically, before the app is deployed. Do not change tables in the Supabase dashboard: the DB and the migration files would drift apart.
+
+A change made only in `schema.prisma` works locally, because the script also runs `prisma db push`, but never reaches production. Always write the SQL file too.
 
 ---
 
@@ -194,7 +203,7 @@ model ExampleModel {
 [ ] 4. Enable RLS + add policies if the table holds user data
 [ ] 5. Add Realtime support if the table needs live updates
 [ ] 6. Update prisma/schema.prisma to mirror the new table
-[ ] 7. Run: supabase db push (or supabase migration up)
+[ ] 7. Run: bash apps/assassin/supabase/setup-local-supabase.sh (never `supabase db push`)
 [ ] 8. Run: pnpm --filter assassin db:generate
 [ ] 9. Verify Prisma client reflects the new model
 ```
