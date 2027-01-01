@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createBrowserSupabaseClient } from "@libs/supabase/client";
+import { getSafeNextPath } from "@libs/utils/nextPath";
 import { AUTH_BROADCAST_CHANNEL } from "@/hooks/useAuthSync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +39,7 @@ export default function LoginPage() {
     channel.postMessage({ event: "SIGNED_IN" });
     channel.close();
     setIsLoading(false);
-    router.push(next ?? "/");
+    router.push(getSafeNextPath(next));
   };
 
   return (
