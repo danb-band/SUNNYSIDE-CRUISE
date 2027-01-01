@@ -63,17 +63,17 @@ export function AddSongDialog({ seasonId, open, onOpenChange, onSubmit }: AddSon
     },
   });
 
-  const { formData } = formState;
+  const { formData, errors } = formState;
 
   const youtubeId = extractYoutubeId(formData.youtubeUrl);
 
   const inputClassName =
     "h-9 bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-blue-500/20 text-sm placeholder:text-slate-400";
 
-  const handleSubmitForm = (e: React.FormEvent<HTMLFormElement>) => {
+  const handleSubmitForm = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    handleSubmit();
-    onSubmit();
+    const result = await handleSubmit();
+    if (result.success) onSubmit();
   };
 
   return (
@@ -176,6 +176,9 @@ export function AddSongDialog({ seasonId, open, onOpenChange, onSubmit }: AddSon
                 className={cn(inputClassName, "min-h-[80px] resize-none")}
               />
             </FormField>
+            {errors._root && (
+              <p className="text-xs text-red-500">노래를 추가하지 못했습니다. 다시 시도해주세요.</p>
+            )}
           </div>
           <div className="px-4 sm:px-5 py-3 bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:justify-end gap-2">
             <Button
