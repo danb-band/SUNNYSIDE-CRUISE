@@ -1,10 +1,11 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ArrowLeft, Loader2, Save, User } from "lucide-react";
+import { ArrowLeft, KeyRound, Loader2, Save, User } from "lucide-react";
 import { useCurrentUserProfile } from "@/features/user/queries/useCurrentUserProfile";
 import { useProfileHandlers } from "@/features/user/hooks/useProfileHandlers";
 
@@ -110,6 +111,18 @@ export function Profile() {
                   className={`${inputClassName} cursor-not-allowed opacity-60`}
                 />
               </div>
+
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="border-slate-200 dark:border-slate-700"
+              >
+                <Link href="/profile/password">
+                  <KeyRound className="h-4 w-4" />
+                  비밀번호 변경
+                </Link>
+              </Button>
 
               {errors._root && <p className="text-xs text-red-500">{errors._root}</p>}
               {successMessage && <p className="text-xs text-green-600">{successMessage}</p>}
