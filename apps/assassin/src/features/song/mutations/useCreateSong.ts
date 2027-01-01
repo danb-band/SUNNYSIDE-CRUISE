@@ -17,13 +17,8 @@ export const useCreateSong = () => {
 
       queryClient.setQueriesData<Song[]>(
         { queryKey: songKeys.bySeason(orgId, song.seasonId) },
-        (old) => {
-          const list = old ?? [];
-          return [...list, song].sort((a, b) => a.sortOrder - b.sortOrder);
-        },
+        (old) => old && [...old, song].sort((a, b) => a.sortOrder - b.sortOrder),
       );
-
-      queryClient.invalidateQueries({ queryKey: songKeys.byOrg(orgId) });
     },
   });
 };

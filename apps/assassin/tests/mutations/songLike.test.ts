@@ -23,7 +23,12 @@ describeMutations([
     action: toggleSongLikeAction,
     args: ["song-1", ORG],
     returns: { likeId: "like" },
-    effects: { "like of song-1": "updated", "song song-1": "updated" },
+    effects: {
+      "like of song-1": "updated",
+      "song song-1": "updated",
+      "songs of season-1": "updated",
+      "songs of season-2": "updated",
+    },
   },
 ]);
 
@@ -49,11 +54,16 @@ describe("좋아요 수", () => {
     expect(client.getQueryData(detail)).toBeUndefined();
   });
 
-  it("[현재 동작] 시즌 목록의 좋아요 수는 바뀌지 않는다", async () => {
-    const songs = [{ id: "song-1", likeCount: 3 }];
-    client.setQueryData(songKeys.bySeason(ORG, "season-1"), songs);
+  it("시즌 목록에서도 그 곡의 좋아요 수만 바꾼다", async () => {
+    client.setQueryData(songKeys.bySeason(ORG, "season-1"), [
+      { id: "song-1", likeCount: 3 },
+      { id: "song-2", likeCount: 3 },
+    ]);
     vi.mocked(toggleSongLikeAction).mockResolvedValue({ likeId: "like" });
     await toggle();
-    expect(client.getQueryData(songKeys.bySeason(ORG, "season-1"))).toBe(songs);
+    expect(client.getQueryData(songKeys.bySeason(ORG, "season-1"))).toEqual([
+      { id: "song-1", likeCount: 4 },
+      { id: "song-2", likeCount: 3 },
+    ]);
   });
 });

@@ -46,21 +46,23 @@ describeMutations([
     action: updateSongAction,
     args: ["song-1", ORG, { name: "개명" }],
     returns: song("song-1", 1),
-    effects: { "songs of season-1": "updated", "song song-1": "updated" },
+    effects: {
+      "songs of season-1": "updated",
+      // 채워 둔 데이터에는 같은 곡이 모든 시즌에 있다. 현재 시즌이 아닌 목록에서는 빠진다.
+      "songs of season-2": "updated",
+      "song song-1": "updated",
+    },
   },
   {
     name: "useSoftDeleteSong",
-    run: () => mutate(useSoftDeleteSong, { id: "song-1", seasonId: "season-1" }),
-    action: softDeleteSongAction,
-    args: ["song-1", ORG],
-    effects: { "songs of season-1": "updated", "song song-1": "removed" },
-  },
-  {
-    name: "[현재 동작: 목록에 곡이 남음] seasonId 없이 useSoftDeleteSong",
     run: () => mutate(useSoftDeleteSong, { id: "song-1" }),
     action: softDeleteSongAction,
     args: ["song-1", ORG],
-    effects: { "song song-1": "removed" },
+    effects: {
+      "songs of season-1": "updated",
+      "songs of season-2": "updated",
+      "song song-1": "removed",
+    },
   },
 ]);
 
@@ -88,12 +90,12 @@ describe("곡 목록의 내용", () => {
     expect(list("season-3")).toBeUndefined();
   });
 
-  it("[현재 동작] 목록을 불러오는 중이면 추가한 곡 하나만 있는 목록이 된다", async () => {
+  it("목록을 불러오는 중이면 추가한 곡 하나만 있는 목록을 만들지 않는다", async () => {
     const queryKey = songKeys.bySeason(ORG, "season-3");
     void client.prefetchQuery({ queryKey, queryFn: () => new Promise(() => {}) });
     vi.mocked(createSongAction).mockResolvedValue(song("new", 1, "season-3"));
     await mutate(useCreateSong, { ...input, seasonId: "season-3" });
-    expect(list("season-3")).toEqual(["new"]);
+    expect(list("season-3")).toBeUndefined();
   });
 
   it("수정한 곡만 바꾼다", async () => {
@@ -103,21 +105,21 @@ describe("곡 목록의 내용", () => {
     expect(client.getQueryData(songKeys.detail(ORG, "a"))).toMatchObject({ name: "개명" });
   });
 
-  it("[현재 동작] 순서를 바꿔도 목록을 다시 정렬하지 않는다", async () => {
+  it("순서를 바꾸면 목록을 다시 정렬한다", async () => {
     vi.mocked(updateSongAction).mockResolvedValue(song("a", 5));
     await mutate(useUpdateSong, { id: "a", data: { sortOrder: 5 } });
-    expect(list("season-1")).toEqual(["a", "b"]);
+    expect(list("season-1")).toEqual(["b", "a"]);
   });
 
-  it("[현재 동작] 시즌을 옮기면 이전 시즌에 남고 새 시즌에는 나타나지 않는다", async () => {
+  it("시즌을 옮기면 이전 시즌에서 빠지고 새 시즌에 나타난다", async () => {
     vi.mocked(updateSongAction).mockResolvedValue(song("a", 2, "season-2"));
     await mutate(useUpdateSong, { id: "a", data: { seasonId: "season-2" } });
-    expect(list("season-1")).toEqual(["a", "b"]);
-    expect(list("season-2")).toEqual(["c"]);
+    expect(list("season-1")).toEqual(["b"]);
+    expect(list("season-2")).toEqual(["c", "a"]);
   });
 
   it("삭제한 곡만 뺀다", async () => {
-    await mutate(useSoftDeleteSong, { id: "a", seasonId: "season-1" });
+    await mutate(useSoftDeleteSong, { id: "a" });
     expect(list("season-1")).toEqual(["b"]);
   });
 });
