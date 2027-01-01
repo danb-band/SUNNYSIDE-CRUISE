@@ -109,12 +109,12 @@ describe("CalendarEventRepository", () => {
       expect(await findEvent(other.event.id)).toMatchObject({ title: "합주" });
     });
 
-    it("[현재 동작] 수정해도 updatedAt이 바뀌지 않는다", async () => {
+    it("수정하면 updatedAt을 갱신한다", async () => {
       const event = await createEvent(mine.org.id, { updatedAt: PAST });
       const updated = await CalendarEventRepository.updateCalendarEvent(event.id, mine.org.id, {
         title: "변경",
       });
-      expect(updated.updatedAt).toEqual(PAST);
+      expect(updated.updatedAt.getTime()).toBeGreaterThan(PAST.getTime());
     });
   });
 

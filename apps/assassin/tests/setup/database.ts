@@ -21,19 +21,6 @@ const MIGRATIONS = [
   "20260407000000_org_invite_constraints_and_rls.sql",
 ];
 
-// schema.prisma의 orgId는 nullable이라 db push가 FK를 ON DELETE SET NULL로 만든다.
-// 마이그레이션(20260320000000, 20260320000001)의 정의인 NOT NULL과 NO ACTION으로 맞춘다.
-const ORG_ID_CONSTRAINTS = ["season", "calendar_event"]
-  .map(
-    (table) => `
-      ALTER TABLE ${table} ALTER COLUMN "orgId" SET NOT NULL;
-      ALTER TABLE ${table} DROP CONSTRAINT "${table}_orgId_fkey";
-      ALTER TABLE ${table} ADD CONSTRAINT "${table}_orgId_fkey"
-        FOREIGN KEY ("orgId") REFERENCES org(id);
-    `,
-  )
-  .join("");
-
 export default async function setup(project: TestProject) {
   const container = await new PostgreSqlContainer("postgres:17")
     .withDatabase(TEST_DATABASE_NAME)
@@ -67,7 +54,6 @@ export default async function setup(project: TestProject) {
       stdio: "pipe",
     });
     for (const file of MIGRATIONS) await runSql(file, readSql(`supabase/migrations/${file}`));
-    await runSql("org_id_constraints.sql", ORG_ID_CONSTRAINTS);
 
     project.provide("databaseUrl", databaseUrl);
   } catch (error) {

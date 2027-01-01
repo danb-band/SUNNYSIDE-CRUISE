@@ -144,12 +144,12 @@ describe("CommentRepository", () => {
       expect(updated.songId).toBe(other.song.id);
     });
 
-    it("[현재 동작] 수정해도 updatedAt이 바뀌지 않는다", async () => {
+    it("수정하면 updatedAt을 갱신한다", async () => {
       const comment = await createComment(mine.song.id, mine.owner.id, { updatedAt: PAST });
       const updated = await CommentRepository.updateComment(comment.id, mine.org.id, {
         content: "수정",
       });
-      expect(updated.updatedAt).toEqual(PAST);
+      expect(updated.updatedAt.getTime()).toBeGreaterThan(PAST.getTime());
     });
   });
 
