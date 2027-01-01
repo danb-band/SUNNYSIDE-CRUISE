@@ -4,13 +4,14 @@ import { useCallback, useMemo, useState } from "react";
 import { DragEndEvent, DragStartEvent, MouseSensor, useSensor, useSensors } from "@dnd-kit/core";
 import { arrayMove } from "@dnd-kit/sortable";
 import { useQueryClient } from "@tanstack/react-query";
-import type { Song } from "../schema";
+import type { Song, SongUpdatePayload } from "../schema";
 import { songKeys } from "../queries/keys";
 import { useUpdateSong } from "../mutations/useUpdateSong";
 import { createSongSortOrderHelpers } from "../utils/songSortOrderHelpers";
 import { useOrgId } from "@/components/org/OrgProvider";
 
 const SEASON_DROPPABLE_PREFIX = "season:";
+const SORT_ORDER_GAP = 100;
 
 export const getSeasonDroppableId = (seasonId: string) => `${SEASON_DROPPABLE_PREFIX}${seasonId}`;
 
@@ -18,6 +19,10 @@ const isSeasonDroppableId = (id: string) => id.startsWith(SEASON_DROPPABLE_PREFI
 
 const getSeasonIdFromDroppableId = (id: string) =>
   isSeasonDroppableId(id) ? id.slice(SEASON_DROPPABLE_PREFIX.length) : null;
+
+/** 사이에 넣을 순서가 없을 때 시즌 전체의 순서를 일정한 간격으로 다시 매긴다. */
+const rebalance = (songs: Song[]) =>
+  songs.map((song, index) => ({ ...song, sortOrder: (index + 1) * SORT_ORDER_GAP }));
 
 interface UseSongDragDropOptions {
   seasonIds: string[];
@@ -28,7 +33,7 @@ export const useSongDragDrop = ({ seasonIds }: UseSongDragDropOptions) => {
   const orgId = useOrgId();
   const updateSong = useUpdateSong();
   const [activeSongId, setActiveSongId] = useState<string | null>(null);
-  const sortOrderGap = 100;
+  const [isSaveFailed, setIsSaveFailed] = useState(false);
 
   const sensors = useSensors(
     useSensor(MouseSensor, {
@@ -99,31 +104,34 @@ export const useSongDragDrop = ({ seasonIds }: UseSongDragDropOptions) => {
     [orgId, queryClient],
   );
 
-  const normalizeSeasonSortOrders = useCallback(
-    async (seasonId: string, orderedSongs: Song[], overrides?: Record<string, Partial<Song>>) => {
-      const normalized = orderedSongs.map((song, index) => ({
-        ...song,
-        sortOrder: (index + 1) * sortOrderGap,
-        ...overrides?.[song.id],
-      }));
+  /** 옮긴 결과를 화면에 먼저 반영하고 저장한다. 하나라도 실패하면 되돌리고 서버의 값을 다시 불러온다. */
+  const saveMove = useCallback(
+    async (
+      nextLists: Record<string, Song[]>,
+      changes: { id: string; data: SongUpdatePayload }[],
+    ) => {
+      const keys = [
+        ...Object.keys(nextLists).map((seasonId) => songKeys.bySeason(orgId, seasonId)),
+        ...changes.map(({ id }) => songKeys.detail(orgId, id)),
+      ];
+      const previous = keys.map((key) => [key, queryClient.getQueryData(key)] as const);
 
-      updateSeasonSongs(seasonId, () => normalized);
-
-      await Promise.all(
-        normalized.map((song) =>
-          updateSong.mutateAsync({
-            id: song.id,
-            data: {
-              sortOrder: song.sortOrder,
-              ...(overrides?.[song.id] ?? {}),
-            },
-          }),
-        ),
+      setIsSaveFailed(false);
+      Object.entries(nextLists).forEach(([seasonId, songs]) =>
+        updateSeasonSongs(seasonId, () => songs),
       );
+      changes.forEach(({ id, data }) => updateSongDetail(id, data));
 
-      return normalized;
+      const results = await Promise.allSettled(
+        changes.map((change) => updateSong.mutateAsync(change)),
+      );
+      if (results.every((result) => result.status === "fulfilled")) return;
+
+      setIsSaveFailed(true);
+      previous.forEach(([key, data]) => queryClient.setQueryData(key, data));
+      await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey })));
     },
-    [sortOrderGap, updateSeasonSongs, updateSong],
+    [orgId, queryClient, updateSeasonSongs, updateSong, updateSongDetail],
   );
 
   const needsRebalance = useCallback(
@@ -184,31 +192,25 @@ export const useSongDragDrop = ({ seasonIds }: UseSongDragDropOptions) => {
         const newIndex = nextOrder.findIndex((song) => song.id === activeId);
         const beforeId = nextOrder[newIndex - 1]?.id ?? null;
         const afterId = nextOrder[newIndex + 1]?.id ?? null;
-        let newSortOrder = getSortOrderBetween(beforeId, afterId);
+        const sortOrder = getSortOrderBetween(beforeId, afterId);
 
-        if (needsRebalance(sortedSongs, newSortOrder, activeId)) {
-          const normalized = await normalizeSeasonSortOrders(fromSeasonId, nextOrder);
-          const normalizedIndex = normalized.findIndex((song) => song.id === activeId);
-          newSortOrder = normalized[normalizedIndex]?.sortOrder ?? newSortOrder;
+        if (needsRebalance(sortedSongs, sortOrder, activeId)) {
+          const rebalanced = rebalance(nextOrder);
+          await saveMove(
+            { [fromSeasonId]: rebalanced },
+            rebalanced.map((song) => ({ id: song.id, data: { sortOrder: song.sortOrder } })),
+          );
+          return;
         }
 
-        updateSeasonSongs(fromSeasonId, (songs) =>
-          songs.map((song) =>
-            song.id === activeId
-              ? {
-                  ...song,
-                  sortOrder: newSortOrder,
-                }
-              : song,
-          ),
+        await saveMove(
+          {
+            [fromSeasonId]: nextOrder.map((song) =>
+              song.id === activeId ? { ...song, sortOrder } : song,
+            ),
+          },
+          [{ id: activeId, data: { sortOrder } }],
         );
-        updateSongDetail(activeId, { sortOrder: newSortOrder });
-
-        await updateSong.mutateAsync({
-          id: activeId,
-          data: { sortOrder: newSortOrder },
-        });
-
         return;
       }
 
@@ -231,69 +233,53 @@ export const useSongDragDrop = ({ seasonIds }: UseSongDragDropOptions) => {
         return [targetSortedSongs[overIndex - 1]?.id ?? null, targetSortedSongs[overIndex]?.id];
       })();
 
-      let newSortOrder = getSortOrderBetween(beforeId, afterId);
-      const movedSongForOrder: Song = {
-        ...activeSongData,
-        seasonId: targetSeasonId,
-        sortOrder: newSortOrder,
-      };
-      const nextTargetOrder = (() => {
-        if (isSeasonDroppableId(overId)) {
-          return [...targetSortedSongs, movedSongForOrder];
-        }
-
-        const overIndex = targetSortedSongs.findIndex((song) => song.id === overId);
-        if (overIndex === -1) return [...targetSortedSongs, movedSongForOrder];
-
-        const next = [...targetSortedSongs];
-        next.splice(overIndex, 0, movedSongForOrder);
-        return next;
-      })();
-
-      if (needsRebalance(targetSortedSongs, newSortOrder, activeId)) {
-        const normalized = await normalizeSeasonSortOrders(targetSeasonId, nextTargetOrder, {
-          [activeId]: { seasonId: targetSeasonId },
-        });
-        const normalizedIndex = normalized.findIndex((song) => song.id === activeId);
-        newSortOrder = normalized[normalizedIndex]?.sortOrder ?? newSortOrder;
-      }
-
+      const sortOrder = getSortOrderBetween(beforeId, afterId);
       const movedSong: Song = {
         ...activeSongData,
         seasonId: targetSeasonId,
-        sortOrder: newSortOrder,
+        sortOrder,
       };
+      const nextTargetOrder = (() => {
+        if (isSeasonDroppableId(overId)) {
+          return [...targetSortedSongs, movedSong];
+        }
 
-      updateSeasonSongs(fromSeasonId, (songs) => songs.filter((song) => song.id !== activeId));
-      updateSeasonSongs(targetSeasonId, (songs) => [...songs, movedSong]);
-      updateSongDetail(activeId, {
-        seasonId: targetSeasonId,
-        sortOrder: newSortOrder,
-      });
+        const overIndex = targetSortedSongs.findIndex((song) => song.id === overId);
+        if (overIndex === -1) return [...targetSortedSongs, movedSong];
 
-      await updateSong.mutateAsync({
-        id: activeId,
-        data: {
-          seasonId: targetSeasonId,
-          sortOrder: newSortOrder,
-        },
-      });
+        const next = [...targetSortedSongs];
+        next.splice(overIndex, 0, movedSong);
+        return next;
+      })();
+
+      const nextFromSongs = fromSongs.filter((song) => song.id !== activeId);
+
+      if (needsRebalance(targetSortedSongs, sortOrder, activeId)) {
+        const rebalanced = rebalance(nextTargetOrder);
+        await saveMove(
+          { [fromSeasonId]: nextFromSongs, [targetSeasonId]: rebalanced },
+          rebalanced.map((song) => ({
+            id: song.id,
+            data: {
+              ...(song.id === activeId && { seasonId: targetSeasonId }),
+              sortOrder: song.sortOrder,
+            },
+          })),
+        );
+        return;
+      }
+
+      await saveMove({ [fromSeasonId]: nextFromSongs, [targetSeasonId]: nextTargetOrder }, [
+        { id: activeId, data: { seasonId: targetSeasonId, sortOrder } },
+      ]);
     },
-    [
-      findSeasonIdBySongId,
-      findSongById,
-      getSeasonSongs,
-      needsRebalance,
-      normalizeSeasonSortOrders,
-      updateSeasonSongs,
-      updateSongDetail,
-      updateSong,
-    ],
+    [findSeasonIdBySongId, findSongById, getSeasonSongs, needsRebalance, saveMove],
   );
 
   return {
     sensors,
     activeSong,
+    isSaveFailed,
     handleDragStart,
     handleDragCancel,
     handleDragEnd,

@@ -21,9 +21,8 @@ export function SeasonBoard({ seasons, canCreate = false }: SeasonBoardProps) {
   const seasonIds = useMemo(() => sortedSeasons.map((season) => season.id), [sortedSeasons]);
   const nextSortOrder = sortedSeasons.length;
   useRealtimeSongsBySeasonSync(seasonIds);
-  const { sensors, activeSong, handleDragStart, handleDragCancel, handleDragEnd } = useSongDragDrop(
-    { seasonIds },
-  );
+  const { sensors, activeSong, isSaveFailed, handleDragStart, handleDragCancel, handleDragEnd } =
+    useSongDragDrop({ seasonIds });
 
   return (
     <DndContext
@@ -62,6 +61,14 @@ export function SeasonBoard({ seasons, canCreate = false }: SeasonBoardProps) {
           </div>
         )}
       </div>
+      {isSaveFailed && (
+        <p
+          role="alert"
+          className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg bg-red-500 px-4 py-2 text-sm text-white shadow-lg"
+        >
+          곡의 순서를 저장하지 못했습니다. 다시 시도해주세요.
+        </p>
+      )}
       <DragOverlay>
         {activeSong ? (
           <SongItem
