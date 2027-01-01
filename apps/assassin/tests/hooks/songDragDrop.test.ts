@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act } from "@testing-library/react";
+import { useQuery } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { updateSongAction } from "@features/song/actions";
 import { getSeasonDroppableId, useSongDragDrop } from "@features/song/hooks/useSongDragDrop";
@@ -107,7 +108,6 @@ describe("useSongDragDrop", () => {
         ["b", { sortOrder: 100 }],
         ["a", { sortOrder: 200 }],
         ["c", { sortOrder: 300 }],
-        ["a", { sortOrder: 200 }],
       ]);
     });
   });
@@ -135,23 +135,23 @@ describe("useSongDragDrop", () => {
       expect(songs("season-2")).toEqual(["a:1"]);
     });
 
-    it("[현재 동작] 순서를 다시 매기면서 옮기면 마지막 저장이 끝날 때까지 곡이 두 번 나타난다", async () => {
+    it("순서를 다시 매기면서 옮겨도 곡이 한 번만 있고, 곡마다 한 번만 저장한다", async () => {
       seed("season-2", { x: 1, y: 2 });
       const save = vi.mocked(updateSongAction).getMockImplementation()!;
-      let duringLastSave: string[] = [];
+      const duringSave: string[][] = [];
       vi.mocked(updateSongAction).mockImplementation((...args) => {
-        duringLastSave = songs("season-2");
+        duringSave.push(songs("season-2"));
         return save(...args);
       });
       await drag("a", "y");
-      expect(duringLastSave).toEqual(["x:100", "a:200", "a:200", "y:300"]);
+      const expected = ["x:100", "a:200", "y:300"];
+      expect(duringSave).toEqual([expected, expected, expected]);
       expect(songs("season-1")).toEqual(["b:200"]);
-      expect(songs("season-2")).toEqual(["x:100", "a:200", "y:300"]);
+      expect(songs("season-2")).toEqual(expected);
       expect(saved()).toEqual([
         ["x", { sortOrder: 100 }],
         ["a", { seasonId: "season-2", sortOrder: 200 }],
         ["y", { sortOrder: 300 }],
-        ["a", { seasonId: "season-2", sortOrder: 200 }],
       ]);
     });
   });
@@ -180,12 +180,62 @@ describe("useSongDragDrop", () => {
     expect(client.getQueryData(songKeys.detail(ORG, "a"))).toEqual({ id: "a", ...moved });
   });
 
-  it("[현재 동작] 저장에 실패해도 목록을 되돌리지 않고 오류를 그대로 던진다", async () => {
-    seed("season-1", { a: 100, b: 200 });
-    seed("season-2", { x: 100 });
-    vi.mocked(updateSongAction).mockRejectedValue(new Error("fail"));
-    await expect(drag("a", SEASON_2)).rejects.toThrow("fail");
-    expect(songs("season-1")).toEqual(["b:200"]);
-    expect(songs("season-2")).toEqual(["x:100", "a:101"]);
+  describe("저장에 실패하면", () => {
+    /** 화면처럼 쿼리를 구독해, 무효화하면 서버의 값을 다시 불러오게 한다. */
+    const renderBoard = () =>
+      renderInOrg(() => {
+        const bySeason = (seasonId: string) => ({
+          queryKey: songKeys.bySeason(ORG, seasonId),
+          queryFn: () => [...server.values()].filter((song) => song.seasonId === seasonId),
+          staleTime: Infinity,
+        });
+        useQuery(bySeason("season-1"));
+        useQuery(bySeason("season-2"));
+        useQuery({
+          queryKey: songKeys.detail(ORG, "a"),
+          queryFn: () => server.get("a")!,
+          staleTime: Infinity,
+        });
+        return useSongDragDrop({ seasonIds });
+      });
+    const dragEnd = { active: { id: "a" }, over: { id: "y" } } as never;
+
+    it("목록과 곡 상세를 되돌리고 실패를 알린다. 다시 옮기면 알림을 지운다", async () => {
+      seed("season-1", { a: 100, b: 200 });
+      seed("season-2", { x: 100, y: 200 });
+      client.setQueryData(songKeys.detail(ORG, "a"), server.get("a"));
+      const { result } = renderBoard();
+      const save = vi.mocked(updateSongAction).getMockImplementation()!;
+      vi.mocked(updateSongAction).mockRejectedValue(new Error("fail"));
+
+      await act(() => result.current.handleDragEnd(dragEnd));
+      expect(songs("season-1")).toEqual(["a:100", "b:200"]);
+      expect(songs("season-2")).toEqual(["x:100", "y:200"]);
+      expect(client.getQueryData(songKeys.detail(ORG, "a"))).toEqual(server.get("a"));
+      expect(result.current.isSaveFailed).toBe(true);
+
+      vi.mocked(updateSongAction).mockImplementation(save);
+      await act(() => result.current.handleDragEnd(dragEnd));
+      expect(songs("season-2")).toEqual(["x:100", "a:150", "y:200"]);
+      expect(result.current.isSaveFailed).toBe(false);
+    });
+
+    it("일부만 저장됐으면 저장된 만큼 반영된 서버의 값과 같아진다", async () => {
+      seed("season-1", { a: 100, b: 200 });
+      seed("season-2", { x: 1, y: 2 });
+      client.setQueryData(songKeys.detail(ORG, "a"), server.get("a"));
+      const { result } = renderBoard();
+      const save = vi.mocked(updateSongAction).getMockImplementation()!;
+      vi.mocked(updateSongAction).mockImplementation(async (id, ...rest) => {
+        if (id === "a") throw new Error("fail");
+        return save(id, ...rest);
+      });
+
+      await act(() => result.current.handleDragEnd(dragEnd));
+      expect(songs("season-1")).toEqual(["a:100", "b:200"]);
+      expect(songs("season-2")).toEqual(["x:100", "y:300"]);
+      expect(client.getQueryData(songKeys.detail(ORG, "a"))).toEqual(server.get("a"));
+      expect(result.current.isSaveFailed).toBe(true);
+    });
   });
 });
