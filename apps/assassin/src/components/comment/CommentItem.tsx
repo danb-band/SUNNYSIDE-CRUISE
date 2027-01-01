@@ -36,6 +36,7 @@ function formatRelativeTime(date: Date | string): string {
 
 export function CommentItem({ comment, isOwner }: CommentItemProps) {
   const [isEditing, setIsEditing] = useState(false);
+  const [isSaveFailed, setIsSaveFailed] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
   const savedContentRef = useRef(comment.content);
 
@@ -51,11 +52,13 @@ export function CommentItem({ comment, isOwner }: CommentItemProps) {
   const handleStartEditing = useCallback(() => {
     savedContentRef.current = comment.content;
     handleChangeField("content", comment.content);
+    setIsSaveFailed(false);
     setIsEditing(true);
   }, [comment.content, handleChangeField]);
 
   const handleSave = useCallback(async () => {
     const result = await handleSubmit();
+    setIsSaveFailed(!result.success);
     if (result.success) {
       setIsEditing(false);
     }
@@ -89,6 +92,9 @@ export function CommentItem({ comment, isOwner }: CommentItemProps) {
               "focus:border-blue-500 focus:ring-blue-500/20",
             )}
           />
+          {isSaveFailed && (
+            <p className="text-xs text-red-500">댓글을 저장하지 못했습니다. 다시 시도해주세요.</p>
+          )}
           <div className="flex justify-end gap-1.5">
             <Button
               variant="ghost"

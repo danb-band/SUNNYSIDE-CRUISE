@@ -17,7 +17,7 @@ export function CommentInput({ songId }: CommentInputProps) {
     initialData: { songId },
   });
 
-  const { formData } = formState;
+  const { formData, errors } = formState;
 
   const onSubmit = useCallback(async () => {
     const result = await handleSubmit();
@@ -39,28 +39,37 @@ export function CommentInput({ songId }: CommentInputProps) {
   );
 
   return (
-    <div className="flex gap-2 items-center">
-      <Textarea
-        value={formData.content}
-        onChange={(e) => handleChangeField("content", e.target.value)}
-        onKeyDown={handleKeyDown}
-        placeholder="댓글을 입력하세요..."
-        className={cn(
-          "min-h-[40px] max-h-[120px] resize-none text-sm",
-          "bg-white dark:bg-slate-900",
-          "border-slate-200 dark:border-slate-700",
-          "focus:border-blue-500 focus:ring-blue-500/20",
-        )}
-        rows={1}
-      />
-      <Button
-        size="sm"
-        onClick={onSubmit}
-        disabled={!formData.content.trim() || isProcessing}
-        className="bg-blue-500 hover:bg-blue-600 text-white shrink-0"
-      >
-        {isProcessing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-      </Button>
+    <div className="space-y-1.5">
+      <div className="flex gap-2 items-center">
+        <Textarea
+          value={formData.content}
+          onChange={(e) => handleChangeField("content", e.target.value)}
+          onKeyDown={handleKeyDown}
+          placeholder="댓글을 입력하세요..."
+          className={cn(
+            "min-h-[40px] max-h-[120px] resize-none text-sm",
+            "bg-white dark:bg-slate-900",
+            "border-slate-200 dark:border-slate-700",
+            "focus:border-blue-500 focus:ring-blue-500/20",
+          )}
+          rows={1}
+        />
+        <Button
+          size="sm"
+          onClick={onSubmit}
+          disabled={!formData.content.trim() || isProcessing}
+          className="bg-blue-500 hover:bg-blue-600 text-white shrink-0"
+        >
+          {isProcessing ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <Send className="h-4 w-4" />
+          )}
+        </Button>
+      </div>
+      {errors._root && (
+        <p className="text-xs text-red-500">댓글을 저장하지 못했습니다. 다시 시도해주세요.</p>
+      )}
     </div>
   );
 }

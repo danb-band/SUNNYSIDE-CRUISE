@@ -178,6 +178,10 @@ export function CalendarEventUpsertDialog({
                   )}
               </div>
             </div>
+
+            {errors._root && (
+              <p className="text-xs text-red-500">일정을 저장하지 못했습니다. 다시 시도해주세요.</p>
+            )}
           </div>
 
           <div className="px-4 sm:px-5 py-3 bg-white dark:bg-slate-800 border-t border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:justify-end gap-2">
