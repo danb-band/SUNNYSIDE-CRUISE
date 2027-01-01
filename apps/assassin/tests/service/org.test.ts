@@ -127,9 +127,16 @@ describe("OrgService", () => {
       await expectRejectedWithoutChange(() => OrgService.createOrg(member.id, input), "fail");
     });
 
-    it("[현재 동작] 형식에 맞지 않는 이름과 slug도 저장한다", async () => {
-      const invalid = { name: "", slug: "잘못된 SLUG" };
-      await expect(OrgService.createOrg(member.id, invalid)).resolves.toMatchObject(invalid);
+    it("형식에 맞지 않는 이름과 slug는 저장하지 않는다", async () => {
+      for (const invalid of [
+        { ...input, name: "" },
+        { ...input, slug: "잘못된 SLUG" },
+      ]) {
+        await expectRejectedWithoutChange(
+          () => OrgService.createOrg(member.id, invalid),
+          "밴드 이름이나 슬러그의 형식이 올바르지 않습니다.",
+        );
+      }
     });
   });
 
@@ -139,9 +146,11 @@ describe("OrgService", () => {
       expect(await OrgService.getOrgById(mine.org.id)).toMatchObject({ name: "개명" });
     });
 
-    it("[현재 동작] 빈 이름도 저장한다", async () => {
-      await OrgService.updateOrg(mine.org.id, mine.owner.id, { name: "" });
-      expect(await OrgService.getOrgById(mine.org.id)).toMatchObject({ name: "" });
+    it("빈 이름은 저장하지 않는다", async () => {
+      await expectRejectedWithoutChange(
+        () => OrgService.updateOrg(mine.org.id, mine.owner.id, { name: "" }),
+        "밴드 이름의 형식이 올바르지 않습니다.",
+      );
     });
   });
 
@@ -288,11 +297,10 @@ describe("OrgService", () => {
         expect(await findInvitation(renewed.id)).toMatchObject({ status: "PENDING" });
       });
 
-      it("[현재 동작] 잘못된 이메일도 저장하고, 그 초대는 취소할 수 없다", async () => {
-        const { id } = await invite("not-email");
+      it("잘못된 이메일은 저장하지 않는다", async () => {
         await expectRejectedWithoutChange(
-          () => OrgService.cancelInvitation(id, mine.org.id, mine.owner.id),
-          "유효하지 않은 초대입니다.",
+          () => invite("not-email"),
+          "이메일 형식이 올바르지 않습니다.",
         );
       });
 

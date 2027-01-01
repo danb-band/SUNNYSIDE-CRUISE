@@ -7,12 +7,15 @@ import SongRepository from "@features/song/repository";
 import SeasonRepository from "@features/season/repository";
 import {
   CreateOrgPayload,
+  createOrgSchema,
   InviteMemberPayload,
+  inviteMemberSchema,
   orgMemberSchema,
   orgInvitationSchema,
   OrgRole,
   ROLE_HIERARCHY,
   UpdateOrgPayload,
+  updateOrgSchema,
 } from "./schema";
 
 /**
@@ -37,13 +40,18 @@ export async function assertOrgMember(
 }
 
 const createOrg = async (creatorUserId: string, input: CreateOrgPayload) => {
-  const existing = await OrgRepository.getOrgBySlug(input.slug);
+  const parsedInput = createOrgSchema.safeParse(input);
+  if (!parsedInput.success) {
+    throw new Error("밴드 이름이나 슬러그의 형식이 올바르지 않습니다.");
+  }
+
+  const existing = await OrgRepository.getOrgBySlug(parsedInput.data.slug);
   if (existing) {
     throw new Error("이미 사용 중인 slug입니다.");
   }
 
   return await prisma.$transaction(async (tx) => {
-    const org = await OrgRepository.createOrg(input, tx);
+    const org = await OrgRepository.createOrg(parsedInput.data, tx);
     // 생성자를 OWNER로 자동 등록
     await OrgRepository.addMember(org.id, creatorUserId, "OWNER", tx);
     return org;
@@ -68,7 +76,13 @@ const getUserOrgs = async (userId: string) => {
 
 const updateOrg = async (orgId: string, requesterId: string, input: UpdateOrgPayload) => {
   await assertOrgMember(requesterId, orgId, "OWNER");
-  return await OrgRepository.updateOrg(orgId, input);
+
+  const parsedInput = updateOrgSchema.safeParse(input);
+  if (!parsedInput.success) {
+    throw new Error("밴드 이름의 형식이 올바르지 않습니다.");
+  }
+
+  return await OrgRepository.updateOrg(orgId, parsedInput.data);
 };
 
 const hardDeleteOrg = async (orgId: string, requesterId: string) => {
@@ -105,7 +119,14 @@ const getOrgIdByEvent = async (eventId: string): Promise<string | null> => {
 const inviteMember = async (orgId: string, requesterId: string, input: InviteMemberPayload) => {
   await assertOrgMember(requesterId, orgId, "OWNER");
 
-  const email = input.email.toLowerCase().trim();
+  const parsedInput = inviteMemberSchema.safeParse({
+    ...input,
+    email: input.email.toLowerCase().trim(),
+  });
+  if (!parsedInput.success) {
+    throw new Error("이메일 형식이 올바르지 않습니다.");
+  }
+  const { email } = parsedInput.data;
 
   // 이미 가입된 유저라면 밴드 멤버 여부 확인
   const existingUserId = await OrgRepository.findUserIdByEmail(email);

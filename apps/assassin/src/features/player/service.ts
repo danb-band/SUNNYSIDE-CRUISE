@@ -1,6 +1,7 @@
 import { assertOrgMember } from "@features/org/service";
 import SongRepository from "@features/song/repository";
 import {
+  createPlayerSchema,
   PlayerPayload,
   Player,
   playerSchema,
@@ -15,8 +16,14 @@ const createPlayer = async (
   actorUserId: string,
 ): Promise<Player> => {
   await assertOrgMember(actorUserId, orgId);
-  await assertOrgMember(player.userId, orgId);
-  const result = await PlayerRepository.createPlayer(player, orgId);
+
+  const parsedInput = createPlayerSchema.safeParse(player);
+  if (!parsedInput.success) {
+    throw new Error("Invalid player input");
+  }
+
+  await assertOrgMember(parsedInput.data.userId, orgId);
+  const result = await PlayerRepository.createPlayer(parsedInput.data, orgId);
   const parsed = playerSchema.safeParse(result);
   if (!parsed.success) {
     throw new Error("Invalid player response from DB");

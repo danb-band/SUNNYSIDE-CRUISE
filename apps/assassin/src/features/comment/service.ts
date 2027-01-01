@@ -6,6 +6,7 @@ import {
   commentSchema,
   CommentPayload,
   CommentUpdatePayload,
+  createCommentSchema,
   updateCommentSchema,
 } from "./schema";
 
@@ -26,7 +27,11 @@ const createComment = async (
     throw new Error("Unauthorized: invalid comment author");
   }
   await assertOrgMember(userId, orgId);
-  const result = await CommentRepository.createComment(comment, orgId);
+
+  const parsedInput = createCommentSchema.safeParse(comment);
+  if (!parsedInput.success) throw new Error("Invalid comment input");
+
+  const result = await CommentRepository.createComment(parsedInput.data, orgId);
   const parsed = commentSchema.safeParse(result);
   if (!parsed.success) {
     throw new Error("Invalid comment response from DB");
