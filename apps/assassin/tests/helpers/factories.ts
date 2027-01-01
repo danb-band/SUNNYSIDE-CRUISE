@@ -90,3 +90,10 @@ export async function createBand() {
 }
 
 export type Band = Awaited<ReturnType<typeof createBand>>;
+
+/** 밴드에 일반 멤버를 추가한다. */
+export async function joinBand(band: Band, role: "OWNER" | "MEMBER" = "MEMBER") {
+  const user = await createUser();
+  await createMember(band.org.id, user.id, role);
+  return user;
+}
