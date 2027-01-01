@@ -103,6 +103,16 @@ PY
 docker exec -i "$db_container" psql -U postgres -d postgres \
   -c "ALTER TABLE IF EXISTS public.profiles DROP CONSTRAINT IF EXISTS profiles_id_fkey;"
 
+# Apply Prisma schema (explicitly use local DB URL so prisma.config.ts doesn't fall back to remote)
+push_prisma_schema() {
+  (cd "$SCRIPT_DIR/.." && DATABASE_URL="$local_db_url" DIRECT_URL="$local_db_url" pnpm exec prisma db push)
+}
+
+# 빈 DB에는 마이그레이션이 트리거와 RLS를 붙일 테이블이 없으므로 먼저 만든다
+if [ -z "$(docker exec "$db_container" psql -U postgres -d postgres -Atc "SELECT to_regclass('public.season')")" ]; then
+  push_prisma_schema
+fi
+
 # Apply SQL migrations first (must run before prisma db push so nullable→backfill→NOT NULL pattern works)
 for migration in "$SCRIPT_DIR/migrations"/*.sql; do
   [ -f "$migration" ] || continue
@@ -110,8 +120,7 @@ for migration in "$SCRIPT_DIR/migrations"/*.sql; do
   docker exec -i "$db_container" psql -U postgres -d postgres < "$migration"
 done
 
-# Apply Prisma schema (explicitly use local DB URL so prisma.config.ts doesn't fall back to remote)
-(cd "$SCRIPT_DIR/.." && DATABASE_URL="$local_db_url" DIRECT_URL="$local_db_url" pnpm exec prisma db push)
+push_prisma_schema
 
 # Ensure realtime publication + replica identity for core tables
 cat <<'SQL' | docker exec -i "$db_container" psql -U postgres -d postgres
