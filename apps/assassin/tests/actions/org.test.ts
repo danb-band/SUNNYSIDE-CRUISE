@@ -1,3 +1,4 @@
+import { updateTag } from "next/cache";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sendInviteEmail } from "@libs/email/sendInviteEmail";
 import OrgService from "@features/org/service";
@@ -59,33 +60,40 @@ describeActions(
       tags: ["org-members-org"],
       returnsVoid: true,
     },
-    // 아래 action은 멤버 목록 캐시(org-members)를 무효화해야 하지만 하지 않는다.
     {
-      name: "[현재 동작: 캐시 무효화 없음] leaveOrgAction",
+      name: "leaveOrgAction",
       run: () => actions.leaveOrgAction("org"),
       calls: ["leaveOrg", "org", USER.id],
+      tags: ["org-members-org"],
       returnsVoid: true,
     },
     {
-      name: "[현재 동작: 캐시 무효화 없음] cancelInvitationAction",
+      name: "cancelInvitationAction",
       run: () => actions.cancelInvitationAction("invitation", "org"),
       calls: ["cancelInvitation", "invitation", "org", USER.id],
+      tags: ["org-members-org"],
       returnsVoid: true,
     },
     {
-      name: "[현재 동작: 캐시 무효화 없음] acceptInvitationAction",
+      name: "acceptInvitationAction",
       run: () => actions.acceptInvitationAction("token"),
       calls: ["acceptInvitation", "token", USER.id, USER.email],
+      result: { id: "org" },
+      tags: ["org-members-org"],
     },
     {
-      name: "[현재 동작: 캐시 무효화 없음] acceptInvitationByIdAction",
+      name: "acceptInvitationByIdAction",
       run: () => actions.acceptInvitationByIdAction("invitation"),
       calls: ["acceptInvitationById", "invitation", USER.id, USER.email],
+      result: { id: "org" },
+      tags: ["org-members-org"],
     },
     {
-      name: "[현재 동작: 캐시 무효화 없음] cancelInvitationByInviteeAction",
+      name: "cancelInvitationByInviteeAction",
       run: () => actions.cancelInvitationByInviteeAction("invitation"),
       calls: ["cancelInvitationByInvitee", "invitation", USER.email],
+      result: { orgId: "org" },
+      tags: ["org-members-org"],
       returnsVoid: true,
     },
   ],
@@ -263,7 +271,22 @@ describe("OrgActions", () => {
       expectNoServiceCall(OrgService);
     });
 
-    it("[현재 동작] 초대해도 멤버 목록 캐시를 무효화하지 않는다", async () => {
+    it("발송 시각까지 기록한 뒤 멤버 목록 캐시를 무효화한다", async () => {
+      await run();
+      expect(invalidatedTags()).toEqual(["org-members-org"]);
+      const [recorded] = vi.mocked(OrgService.markInvitationEmailSent).mock.invocationCallOrder;
+      const [invalidated] = vi.mocked(updateTag).mock.invocationCallOrder;
+      expect(invalidated).toBeGreaterThan(recorded);
+    });
+
+    it("이메일 발송에 실패해도 초대는 생겼으므로 캐시를 무효화한다", async () => {
+      vi.mocked(sendInviteEmail).mockRejectedValueOnce(new Error("발송 실패"));
+      await run();
+      expect(invalidatedTags()).toEqual(["org-members-org"]);
+    });
+
+    it("초대를 만들지 못하면 캐시를 무효화하지 않는다", async () => {
+      vi.mocked(OrgService.inviteMember).mockRejectedValueOnce(new Error("ALREADY_INVITED"));
       await run();
       expect(invalidatedTags()).toEqual([]);
     });

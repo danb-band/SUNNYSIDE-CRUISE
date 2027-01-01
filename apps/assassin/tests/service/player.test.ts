@@ -170,7 +170,8 @@ describe("PlayerService", () => {
   });
 
   it("softDeletePlayer는 다른 사람의 파트도 삭제 처리할 수 있다", async () => {
-    await PlayerService.softDeletePlayer(myPlayer.id, mine.org.id, member.id);
+    const deleted = await PlayerService.softDeletePlayer(myPlayer.id, mine.org.id, member.id);
+    expect(deleted).toEqual({ songId: mine.song.id });
     expect((await findPlayer(myPlayer.id)).deletedAt).toBeInstanceOf(Date);
   });
 });

@@ -4,6 +4,7 @@ import { createServerSupabaseClient } from "@libs/supabase/server";
 import { getOrgBySlugAction, getCurrentUserOrgRoleAction } from "@features/org/actions";
 import OrgService from "@features/org/service";
 import { ORG_MEMBERS_CACHE_TAG } from "@libs/cache/orgMembers";
+import { cacheTagProfiles } from "@libs/cache/profile";
 import { MembersPageClient } from "@/components/org/MembersPageClient";
 import type { Org } from "@features/org/schema";
 
@@ -20,6 +21,7 @@ async function MembersPageData({ org, userId }: { org: Org; userId: string }) {
     OrgService.getOrgMembers(org.id, userId),
     OrgService.getPendingInvitations(org.id, userId),
   ]);
+  cacheTagProfiles(members.map((member) => member.userId));
 
   return (
     <MembersPageClient

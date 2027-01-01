@@ -275,6 +275,7 @@ const cancelInvitationByInvitee = async (invitationId: string, userEmail: string
   if (invitation.status !== "PENDING") throw new Error("REVOKED");
 
   await OrgRepository.updateInvitationStatus(invitationId, "CANCELLED");
+  return { orgId: invitation.orgId };
 };
 
 const getPendingInvitationsForUser = async (userEmail: string) => {

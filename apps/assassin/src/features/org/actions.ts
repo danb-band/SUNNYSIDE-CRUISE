@@ -111,6 +111,9 @@ export const inviteMemberAction = async (
       emailError = error instanceof Error ? error.message : "이메일 발송 실패";
     }
 
+    // 목록에 이메일 발송 여부도 나오므로 발송 시각을 기록한 뒤 무효화한다.
+    revalidateOrgMembers(orgId);
+
     return {
       success: true,
       data: { id: invitation.id, email: invitation.email, expiresAt: invitation.expiresAt },
@@ -132,12 +135,15 @@ export const acceptInvitationAction = async (token: string) => {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user || !user.email) throw new Error("인증이 필요합니다.");
-  return await OrgService.acceptInvitation(token, user.id, user.email);
+  const org = await OrgService.acceptInvitation(token, user.id, user.email);
+  revalidateOrgMembers(org.id);
+  return org;
 };
 
 export const cancelInvitationAction = async (invitationId: string, orgId: string) => {
   const userId = await getCurrentUserId();
   await OrgService.cancelInvitation(invitationId, orgId, userId);
+  revalidateOrgMembers(orgId);
 };
 
 export const updateMemberRoleAction = async (
@@ -164,6 +170,7 @@ export const removeMemberAction = async (orgId: string, targetUserId: string) =>
 export const leaveOrgAction = async (orgId: string) => {
   const userId = await getCurrentUserId();
   await OrgService.leaveOrg(orgId, userId);
+  revalidateOrgMembers(orgId);
 };
 
 export const getPendingInvitationsAction = async (orgId: string) => {
@@ -185,7 +192,9 @@ export const acceptInvitationByIdAction = async (invitationId: string) => {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user || !user.email) throw new Error("인증이 필요합니다.");
-  return await OrgService.acceptInvitationById(invitationId, user.id, user.email);
+  const org = await OrgService.acceptInvitationById(invitationId, user.id, user.email);
+  revalidateOrgMembers(org.id);
+  return org;
 };
 
 export const cancelInvitationByInviteeAction = async (invitationId: string) => {
@@ -194,7 +203,8 @@ export const cancelInvitationByInviteeAction = async (invitationId: string) => {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user || !user.email) throw new Error("인증이 필요합니다.");
-  await OrgService.cancelInvitationByInvitee(invitationId, user.email);
+  const { orgId } = await OrgService.cancelInvitationByInvitee(invitationId, user.email);
+  revalidateOrgMembers(orgId);
 };
 
 export const getPendingInvitationsForUserAction = async () => {

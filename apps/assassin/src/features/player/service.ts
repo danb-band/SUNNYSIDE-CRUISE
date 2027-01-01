@@ -89,10 +89,12 @@ const updatePlayer = async (
 const softDeletePlayer = async (id: string, orgId: string, actorUserId: string) => {
   await assertOrgMember(actorUserId, orgId);
   const player = await PlayerRepository.getPlayerById(id, orgId);
-  if (!playerSchema.safeParse(player).success) {
+  const parsed = playerSchema.safeParse(player);
+  if (!parsed.success) {
     throw new Error(`Player with ID ${id} does not exist.`);
   }
   await PlayerRepository.softDeletePlayer(id, orgId);
+  return { songId: parsed.data.songId };
 };
 
 const PlayerService = {

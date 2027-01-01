@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidateSeasonBoard } from "@libs/cache/seasonBoard";
+import { revalidateSongDetail } from "@libs/cache/songDetail";
 import { getCurrentUser } from "@libs/supabase/auth";
 import SongLikeService from "./service";
 
@@ -19,5 +20,6 @@ export const toggleSongLikeAction = async (
   const user = await getCurrentUser();
   const result = await SongLikeService.toggleLike(songId, orgId, user.id);
   revalidateSeasonBoard(orgId);
+  revalidateSongDetail(songId);
   return result;
 };
