@@ -35,6 +35,8 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+# 서버가 그린 날짜와 시각이 한국 사용자의 브라우저와 같아야 한다
+ENV TZ=Asia/Seoul
 
 COPY --from=builder --chown=node:node /app/apps/assassin/.next/standalone ./
 COPY --from=builder --chown=node:node /app/apps/assassin/.next/static ./apps/assassin/.next/static
