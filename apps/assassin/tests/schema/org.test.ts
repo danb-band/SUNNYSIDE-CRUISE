@@ -10,6 +10,15 @@ import {
 } from "@features/org/schema";
 import { dbFields, invalidFields, UUID } from "../helpers/schema";
 
+it("마이그레이션이 만든 기본 밴드의 ID를 허용한다", () => {
+  const orgId = "00000000-0000-0000-0000-000000000001";
+  const org = { ...dbFields, id: orgId, name: "밴드", slug: "default" };
+  expect(invalidFields(orgSchema, org)).toEqual([]);
+  expect(invalidFields(orgMemberSchema, { orgId })).not.toContain("orgId");
+  expect(invalidFields(orgInvitationSchema, { orgId })).not.toContain("orgId");
+  expect(invalidFields(orgSchema, { ...org, id: "default" })).toEqual(["id"]);
+});
+
 describe("org schema", () => {
   it.each(["band", "band-2", "a", "a".repeat(50)])("slug로 %s를 허용한다", (slug) => {
     expect(invalidFields(createOrgSchema, { name: "밴드", slug })).toEqual([]);

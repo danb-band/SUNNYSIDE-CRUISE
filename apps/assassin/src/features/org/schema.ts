@@ -7,8 +7,11 @@ export const ROLE_HIERARCHY: Record<OrgRole, number> = {
   MEMBER: 1,
 };
 
+/** 마이그레이션이 만든 기본 밴드의 ID(0000…0001)는 UUID 버전 자리가 0이라 z.uuid()를 통과하지 못한다. */
+const orgIdSchema = z.guid();
+
 export const orgSchema = z.object({
-  id: z.uuid(),
+  id: orgIdSchema,
   name: z.string().min(1).max(100),
   slug: z
     .string()
@@ -34,7 +37,7 @@ export const updateOrgSchema = z.object({
 
 export const orgMemberSchema = z.object({
   id: z.uuid(),
-  orgId: z.uuid(),
+  orgId: orgIdSchema,
   userId: z.uuid(),
   role: z.enum(["OWNER", "MEMBER"]),
   createdAt: z.date(),
@@ -43,7 +46,7 @@ export const orgMemberSchema = z.object({
 
 export const orgInvitationSchema = z.object({
   id: z.uuid(),
-  orgId: z.uuid(),
+  orgId: orgIdSchema,
   email: z.email(),
   token: z.string(),
   role: z.enum(["OWNER", "MEMBER"]),
