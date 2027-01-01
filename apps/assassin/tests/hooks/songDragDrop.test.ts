@@ -135,11 +135,18 @@ describe("useSongDragDrop", () => {
       expect(songs("season-2")).toEqual(["a:1"]);
     });
 
-    it("[현재 동작] 순서를 다시 매기면서 옮기면 곡이 목록에 두 번 나타난다", async () => {
+    it("[현재 동작] 순서를 다시 매기면서 옮기면 마지막 저장이 끝날 때까지 곡이 두 번 나타난다", async () => {
       seed("season-2", { x: 1, y: 2 });
+      const save = vi.mocked(updateSongAction).getMockImplementation()!;
+      let duringLastSave: string[] = [];
+      vi.mocked(updateSongAction).mockImplementation((...args) => {
+        duringLastSave = songs("season-2");
+        return save(...args);
+      });
       await drag("a", "y");
+      expect(duringLastSave).toEqual(["x:100", "a:200", "a:200", "y:300"]);
       expect(songs("season-1")).toEqual(["b:200"]);
-      expect(songs("season-2")).toEqual(["x:100", "a:200", "a:200", "y:300"]);
+      expect(songs("season-2")).toEqual(["x:100", "a:200", "y:300"]);
       expect(saved()).toEqual([
         ["x", { sortOrder: 100 }],
         ["a", { seasonId: "season-2", sortOrder: 200 }],

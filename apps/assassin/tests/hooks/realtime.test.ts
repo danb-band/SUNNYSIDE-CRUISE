@@ -49,12 +49,15 @@ describeRealtimeSync({
 const seasonEffects = {
   seasons: "invalidated",
   "season season-1": "invalidated",
+  "songs of season-1": "invalidated",
+  "songs of season-2": "invalidated",
+  "song song-1": "invalidated",
+  "song song-2": "invalidated",
   "songs of event-1": "invalidated",
   "songs of event-2": "invalidated",
 } as const;
 describeRealtimeSync({
-  // 곡 목록도 갱신하려 하지만 songKeys.byOrg가 상위 키가 아니어서 적용되지 않는다. #227
-  name: "[현재 동작: 시즌의 곡 목록은 갱신하지 않음] useRealtimeSeasonSync",
+  name: "useRealtimeSeasonSync",
   useHook: useRealtimeSeasonSync,
   channel: `realtime:season:${ORG}`,
   table: "season",
@@ -223,6 +226,7 @@ describe("useRealtimeSongLikeSync", () => {
   resetQueryCacheAfterEach();
 
   const detail = songKeys.detail(ORG, "song-1");
+  const list = songKeys.bySeason(ORG, "season-1");
   const myLike = songLikeKeys.byUser(ORG, "song-1");
   let subscribed: ReturnType<typeof mockRealtime>;
   let view: ReturnType<typeof renderInOrg>;
@@ -231,6 +235,10 @@ describe("useRealtimeSongLikeSync", () => {
     subscribed = mockRealtime();
     vi.mocked(getCurrentUserIdAction).mockResolvedValue("me");
     client.setQueryData(detail, { id: "song-1", likeCount: 3 });
+    client.setQueryData(list, [
+      { id: "song-1", likeCount: 3 },
+      { id: "song-2", likeCount: 7 },
+    ]);
     client.setQueryData(myLike, "old-like");
     view = renderInOrg(() => useRealtimeSongLikeSync("song-1"));
     expect(subscribed).toEqual([]); // 내가 누구인지 알기 전에는 구독하지 않는다.
@@ -239,10 +247,15 @@ describe("useRealtimeSongLikeSync", () => {
 
   const emit = (...args: Parameters<(typeof subscribed)[0]["emit"]>) =>
     act(() => subscribed[0].emit(...args));
-  const state = () => ({
-    likeCount: client.getQueryData<{ likeCount: number }>(detail)?.likeCount,
-    myLike: client.getQueryData(myLike),
-  });
+  const state = () => {
+    const likeCount = client.getQueryData<{ likeCount: number }>(detail)?.likeCount;
+    // 시즌 목록의 좋아요 수도 상세와 같고, 다른 곡의 수는 그대로여야 한다.
+    expect(client.getQueryData(list)).toEqual([
+      { id: "song-1", likeCount },
+      { id: "song-2", likeCount: 7 },
+    ]);
+    return { likeCount, myLike: client.getQueryData(myLike) };
+  };
 
   it("곡의 좋아요 채널을 구독하고, 화면을 떠나면 해제한다", () => {
     const [channel] = subscribed;
@@ -284,6 +297,7 @@ describe("useRealtimeSongLikeSync", () => {
     emit({ eventType: "DELETE", new: {}, old: { id: "like" } });
     expect(state()).toEqual({ likeCount: 3, myLike: "old-like" });
     expect(client.getQueryState(detail)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(list)?.isInvalidated).toBe(true);
     expect(client.getQueryState(myLike)?.isInvalidated).toBe(true);
   });
 });
