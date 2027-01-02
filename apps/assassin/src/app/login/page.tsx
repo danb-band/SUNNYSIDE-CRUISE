@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createBrowserSupabaseClient } from "@libs/supabase/client";
+import { getSafeNextPath } from "@libs/utils/nextPath";
 import { AUTH_BROADCAST_CHANNEL } from "@/hooks/useAuthSync";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -38,7 +39,7 @@ export default function LoginPage() {
     channel.postMessage({ event: "SIGNED_IN" });
     channel.close();
     setIsLoading(false);
-    router.push(next ?? "/");
+    router.push(getSafeNextPath(next));
   };
 
   return (
@@ -82,6 +83,12 @@ export default function LoginPage() {
                 required
                 className="bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
               />
+              <Link
+                href="/forgot-password"
+                className="block text-right text-sm text-blue-500 hover:text-blue-600"
+              >
+                비밀번호를 잊으셨나요?
+              </Link>
             </div>
             {error && <p className="text-sm text-red-500">{error}</p>}
             <Button
