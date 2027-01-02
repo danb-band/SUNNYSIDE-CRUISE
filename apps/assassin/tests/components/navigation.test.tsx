@@ -65,12 +65,12 @@ describe("로그아웃", () => {
     expect(broadcast.mock.calls).toEqual([["auth", { event: "SIGNED_OUT" }]]);
   });
 
-  it("[현재 동작] 좁은 화면의 메뉴에서 로그아웃하면 다른 탭에 알리지 않는다", async () => {
+  it("좁은 화면의 메뉴에서 로그아웃해도 다른 탭에 알린다", async () => {
     await renderScreen(<NavOverflowMenu />);
     await click(button("메뉴 열기"));
     expect(linkTo("프로필 편집")).toBe("/profile");
     await click(button("로그아웃"));
     await confirm();
-    expect(broadcast).not.toHaveBeenCalled();
+    expect(broadcast.mock.calls).toEqual([["auth", { event: "SIGNED_OUT" }]]);
   });
 });
