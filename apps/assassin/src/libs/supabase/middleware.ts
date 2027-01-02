@@ -45,7 +45,9 @@ export const updateSession = async (request: NextRequest) => {
 
   const { pathname } = request.nextUrl;
   const isAuthPage = pathname === "/login" || pathname === "/signup";
-  const isPublicPage = isAuthPage || pathname.startsWith("/invite/accept");
+  // 로그인한 사용자도 비밀번호를 잊을 수 있으므로 isAuthPage와 달리 홈으로 보내지 않는다.
+  const isPasswordPage = pathname === "/forgot-password" || pathname === "/reset-password";
+  const isPublicPage = isAuthPage || isPasswordPage || pathname.startsWith("/invite/accept");
 
   if (!user && !isPublicPage) {
     return redirectTo("/login");

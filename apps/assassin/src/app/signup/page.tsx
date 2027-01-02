@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { createBrowserSupabaseClient } from "@libs/supabase/client";
+import { getSafeNextPath } from "@libs/utils/nextPath";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -55,7 +56,7 @@ export default function SignupPage() {
       return;
     }
 
-    router.push(next ?? "/");
+    router.push(getSafeNextPath(next));
   };
 
   return (
