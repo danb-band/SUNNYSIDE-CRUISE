@@ -211,6 +211,17 @@ describe("시즌 수정", () => {
     ]);
   });
 
+  it("한글을 조합하는 중의 Enter로는 저장하지 않고, 조합이 끝난 뒤 한 번 저장한다", async () => {
+    vi.mocked(updateSeasonAction).mockResolvedValue(season);
+    await renderColumn();
+    await edit("여름");
+    await press(screen.getByRole("textbox"), "Enter", { isComposing: true });
+    await press(screen.getByRole("textbox"), "Enter", { keyCode: 229 }); // Safari
+    expect(updateSeasonAction).not.toHaveBeenCalled();
+    await press(screen.getByRole("textbox"), "Enter");
+    expect(updateSeasonAction).toHaveBeenCalledOnce();
+  });
+
   it.each([" ", "봄 공연"])("이름이 비었거나 그대로면 저장하지 않고 닫는다: '%s'", async (name) => {
     await renderColumn();
     await edit(name);
@@ -296,6 +307,16 @@ describe("시즌 추가", () => {
     ]);
     await click(button("New Season"));
     expect(screen.getByRole("textbox")).toHaveProperty("value", "");
+  });
+
+  it("한글을 조합하는 중의 Enter로는 저장하지 않고, 조합이 끝난 뒤 한 번 저장한다", async () => {
+    vi.mocked(createSeasonAction).mockResolvedValue(season);
+    await type(await open(), "여름");
+    await press(screen.getByRole("textbox"), "Enter", { isComposing: true });
+    await press(screen.getByRole("textbox"), "Enter", { keyCode: 229 }); // Safari
+    expect(createSeasonAction).not.toHaveBeenCalled();
+    await press(screen.getByRole("textbox"), "Enter");
+    expect(createSeasonAction).toHaveBeenCalledOnce();
   });
 
   it("이름이 공백이면 추가하지 않는다", async () => {

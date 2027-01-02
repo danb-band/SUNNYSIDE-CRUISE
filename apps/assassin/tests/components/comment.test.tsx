@@ -157,14 +157,17 @@ describe("댓글 작성", () => {
     expect(createCommentAction).not.toHaveBeenCalled();
   });
 
-  // 한글을 조합하는 중의 Enter는 글자를 확정하는 입력이다.
-  it("[현재 동작] 한글을 조합하는 중에 Enter를 눌러도 저장한다", async () => {
+  it("한글을 조합하는 중의 Enter로는 저장하지 않고, 조합이 끝난 뒤 한 번 저장한다", async () => {
     respond([]);
     vi.mocked(createCommentAction).mockResolvedValue(comment("1", "me"));
     await render();
     await type(input(), "안녕");
     await press(input(), "Enter", { isComposing: true });
+    await press(input(), "Enter", { keyCode: 229 }); // Safari
+    expect(createCommentAction).not.toHaveBeenCalled();
+    await press(input(), "Enter");
     expect(createCommentAction).toHaveBeenCalledOnce();
+    expect(valueOf(input())).toBe("");
   });
 });
 

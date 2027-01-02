@@ -28,6 +28,8 @@ export function CommentInput({ songId }: CommentInputProps) {
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+      // 한글을 조합하는 중의 Enter는 글자를 확정하는 입력이다. Safari는 isComposing 대신 keyCode 229로만 알린다.
+      if (e.nativeEvent.isComposing || e.keyCode === 229) return;
       if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
         if (formData.content.trim() && !isProcessing) {
