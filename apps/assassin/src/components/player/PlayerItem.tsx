@@ -121,10 +121,10 @@ export function PlayerItem({ player }: PlayerItemProps) {
             </div>
           </div>
 
-          {(errors.instrument || errors.userId || errors._root) && (
-            <p className="text-xs text-red-500">
-              {errors.instrument || errors.userId || errors._root}
-            </p>
+          {errors.instrument && <p className="text-xs text-red-500">악기를 선택해주세요.</p>}
+          {errors.userId && <p className="text-xs text-red-500">멤버를 선택해주세요.</p>}
+          {errors._root && (
+            <p className="text-xs text-red-500">연주자를 수정하지 못했습니다. 다시 시도해주세요.</p>
           )}
         </div>
         <ConfirmDialog
