@@ -87,4 +87,12 @@ describe("useAuthSync", () => {
     receive("/login", "SIGNED_IN");
     expect(router.push.mock.calls).toEqual([["/"]]);
   });
+
+  it.each([
+    ["앱 내부 경로", "%2Finvite%2Faccept%3Fid%3D1", "/invite/accept?id=1"],
+    ["외부 주소", "%2F%2Fevil.test", "/"],
+  ])("로그인 화면의 next가 %s면 %s → %s로 보낸다", (_name, next, expected) => {
+    receive(`/login?next=${next}`, "SIGNED_IN");
+    expect(router.push.mock.calls).toEqual([[expected]]);
+  });
 });
