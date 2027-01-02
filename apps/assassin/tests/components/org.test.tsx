@@ -55,7 +55,6 @@ beforeEach(() => {
 
 let subscribed: ReturnType<typeof mockRealtime>;
 const org = { id: "org", name: "밴드", slug: "band" } as Org;
-const CRASH = "화면 전체 오류";
 /** 서버에서 난 오류. React가 콘솔에 남기는 기록은 숨긴다. */
 const fail = () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -242,17 +241,40 @@ describe("멤버 관리", () => {
     expect(router.refresh).toHaveBeenCalledOnce();
   });
 
-  it("[현재 동작] 초대 취소나 멤버 제거에 실패하면 화면 전체가 오류로 바뀐다", async () => {
-    vi.mocked(cancelInvitationAction).mockRejectedValue(fail());
-    const view = await open([invitation]);
+  it("초대를 취소하지 못하면 목록을 되돌리고 알려주며, 다시 시도하면 안내를 지운다", async () => {
+    vi.mocked(cancelInvitationAction).mockRejectedValueOnce(fail());
+    await open([invitation]);
     await click(button("취소"));
-    expect(text()).toBe(CRASH);
+    expect(text()).toContain("초대를 취소하지 못했습니다");
+    expect(text()).toContain("new@band.test");
+    await click(button("취소"));
+    expect(text()).not.toContain("초대를 취소하지 못했습니다");
+  });
+
+  it.each([
+    ["멤버 제거", "제거", removeMemberAction, "멤버를 제거하지 못했습니다"],
+    ["오너로 변경", "오너로 변경", updateMemberRoleAction, "권한을 바꾸지 못했습니다"],
+  ])("%s 요청이 실패하면 목록을 되돌리고 알려준다", async (item, confirm, action, message) => {
+    vi.mocked(action).mockRejectedValue(fail());
+    await open();
+    await choose(0, item, confirm);
+    expect(text()).toContain(message);
+    expect(rows()).toEqual(["나(나)오너", "하나멤버", "알 수 없음오너"]);
+  });
+
+  it("초대와 재초대 요청이 실패하면 입력과 목록을 유지하고 알려준다", async () => {
+    vi.mocked(inviteMemberAction).mockRejectedValue(fail());
+    const view = await open();
+    await type(screen.getByLabelText("이메일"), "new@band.test");
+    await click(button("초대"));
+    expect(text()).toContain("초대하지 못했습니다");
+    expect(screen.getByLabelText("이메일")).toHaveProperty("value", "new@band.test");
     view.unmount();
 
-    vi.mocked(removeMemberAction).mockRejectedValue(fail());
-    await open();
-    await choose(0, "멤버 제거", "제거");
-    expect(text()).toBe(CRASH);
+    await open([{ ...invitation, expiresAt: new Date("2026-01-01") }]);
+    await click(button("재초대"));
+    expect(text()).toContain("초대하지 못했습니다");
+    expect(text()).toContain("new@band.test");
   });
 });
 
@@ -332,29 +354,39 @@ describe("밴드 설정", () => {
     expect(router.push.mock.calls).toEqual([["/"]]);
   });
 
-  it("[현재 동작] 이름을 저장하거나 밴드를 삭제하지 못해도 알려주지 않는다", async () => {
+  it("이름을 저장하지 못하면 알려주고 입력을 유지한다", async () => {
     vi.mocked(updateOrgAction).mockRejectedValue(new Error("실패"));
-    vi.mocked(hardDeleteOrgAction).mockRejectedValue(new Error("실패"));
     await open("OWNER");
     await type(screen.getByLabelText("밴드 이름"), "새 밴드");
-    const beforeSave = text();
-    expect(await unhandledRejection(() => click(button("저장")))).toEqual([new Error("실패")]);
-    expect(text()).toBe(beforeSave);
-
-    await click(button("밴드 삭제"));
-    await type(screen.getByPlaceholderText("밴드"), "밴드");
-    const beforeDelete = text();
-    expect(await unhandledRejection(() => click(button("삭제")))).toEqual([new Error("실패")]);
-    expect(text()).toBe(beforeDelete);
-    expect(router.push).not.toHaveBeenCalled();
+    expect(await unhandledRejection(() => click(button("저장")))).toEqual([]);
+    expect(text()).toContain("밴드 이름을 저장하지 못했습니다");
+    expect(screen.getByLabelText("밴드 이름")).toHaveProperty("value", "새 밴드");
   });
 
-  it("[현재 동작] 나가지 못하면 화면 전체가 오류로 바뀐다", async () => {
+  it("밴드를 삭제하지 못하면 알려주고 입력을 유지하며, 다시 열면 안내를 지운다", async () => {
+    vi.mocked(hardDeleteOrgAction).mockRejectedValue(new Error("실패"));
+    await open("OWNER");
+    await click(button("밴드 삭제"));
+    await type(screen.getByPlaceholderText("밴드"), "밴드");
+    expect(await unhandledRejection(() => click(button("삭제")))).toEqual([]);
+    expect(text()).toContain("밴드를 삭제하지 못했습니다");
+    expect(screen.getByPlaceholderText("밴드")).toHaveProperty("value", "밴드");
+    expect(router.push).not.toHaveBeenCalled();
+    await click(button("취소"));
+    await click(button("밴드 삭제"));
+    expect(text()).not.toContain("밴드를 삭제하지 못했습니다");
+  });
+
+  it("나가지 못하면 창을 유지하고 알려주며, 다시 열면 안내를 지운다", async () => {
     vi.mocked(leaveOrgAction).mockRejectedValue(fail());
     await open("MEMBER");
     await click(button("밴드 나가기"));
     await click(button("나가기"));
-    expect(text()).toBe(CRASH);
+    expect(text()).toContain("밴드에서 나가지 못했습니다");
+    expect(router.push).not.toHaveBeenCalled();
+    await click(button("취소"));
+    await click(button("밴드 나가기"));
+    expect(text()).not.toContain("밴드에서 나가지 못했습니다");
   });
 });
 

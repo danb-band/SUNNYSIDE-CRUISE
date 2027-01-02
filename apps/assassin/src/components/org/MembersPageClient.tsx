@@ -59,6 +59,9 @@ type MemberOptimisticAction =
   | { type: "promote" | "demote"; userId: string; role: "OWNER" | "MEMBER" }
   | { type: "remove"; userId: string };
 
+const CANCEL_FAILED =
+  "초대를 취소하지 못했습니다. 이미 수락된 초대일 수 있으니 새로고침해 확인해주세요.";
+
 export function MembersPageClient({ org, members, pendingInvitations, currentUserId }: Props) {
   const router = useRouter();
   const [email, setEmail] = useState("");
@@ -86,12 +89,26 @@ export function MembersPageClient({ org, members, pendingInvitations, currentUse
     },
   );
 
+  /** transition 안에서 던져진 오류는 화면 전체를 오류로 바꾸므로, 잡아서 안내한다. */
+  const runAction = (
+    setError: (message: string) => void,
+    message: string,
+    action: () => Promise<void>,
+  ) =>
+    startTransition(async () => {
+      try {
+        await action();
+      } catch {
+        setError(message);
+      }
+    });
+
   const handleInvite = (e: React.FormEvent) => {
     e.preventDefault();
     setInviteError(null);
     setInviteWarning(null);
 
-    startTransition(async () => {
+    runAction(setInviteError, "초대하지 못했습니다. 다시 시도해주세요.", async () => {
       const result = await inviteMemberAction(org.id, { email, role: "MEMBER" });
       if (!result.success) {
         setInviteError(result.error);
@@ -117,7 +134,10 @@ export function MembersPageClient({ org, members, pendingInvitations, currentUse
   };
 
   const handleCancelInvitation = (invitationId: string) => {
-    startTransition(async () => {
+    setInviteError(null);
+    setInviteWarning(null);
+
+    runAction(setInviteError, CANCEL_FAILED, async () => {
       addOptimisticInvitation({ type: "remove", id: invitationId });
       await cancelInvitationAction(invitationId, org.id);
       router.refresh();
@@ -128,7 +148,7 @@ export function MembersPageClient({ org, members, pendingInvitations, currentUse
     setInviteError(null);
     setInviteWarning(null);
 
-    startTransition(async () => {
+    runAction(setInviteError, "초대하지 못했습니다. 다시 시도해주세요.", async () => {
       addOptimisticInvitation({ type: "remove", id: invitationId });
       const result = await inviteMemberAction(org.id, { email: inviteeEmail, role: "MEMBER" });
       if (!result.success) {
@@ -158,8 +178,12 @@ export function MembersPageClient({ org, members, pendingInvitations, currentUse
     const { type, member } = pendingAction;
     setPendingAction(null);
     setMemberActionError(null);
+    const failedMessage =
+      type === "remove"
+        ? "멤버를 제거하지 못했습니다. 다시 시도해주세요."
+        : "권한을 바꾸지 못했습니다. 다시 시도해주세요.";
 
-    startTransition(async () => {
+    runAction(setMemberActionError, failedMessage, async () => {
       if (type === "promote") {
         updateOptimisticMembers({ type: "promote", userId: member.userId, role: "OWNER" });
         const result = await updateMemberRoleAction(org.id, member.userId, "OWNER");

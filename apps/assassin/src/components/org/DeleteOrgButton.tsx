@@ -24,14 +24,18 @@ export function DeleteOrgButton({ orgId, orgName }: { orgId: string; orgName: st
 
   const isMatch = input === orgName;
 
-  async function handleDelete() {
+  function handleDelete() {
     if (!isMatch) return;
-    await deleteOrgMutation.mutateAsync(orgId);
-    router.push("/");
+    deleteOrgMutation.mutate(orgId, { onSuccess: () => router.push("/") });
+  }
+
+  function handleOpenChange() {
+    setInput("");
+    deleteOrgMutation.reset();
   }
 
   return (
-    <AlertDialog onOpenChange={() => setInput("")}>
+    <AlertDialog onOpenChange={handleOpenChange}>
       <AlertDialogTrigger asChild>
         <Button size="sm" className="bg-red-500 hover:bg-red-600 text-white shrink-0">
           밴드 삭제
@@ -61,6 +65,9 @@ export function DeleteOrgButton({ orgId, orgName }: { orgId: string; orgName: st
             </div>
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {deleteOrgMutation.isError && (
+          <p className="text-sm text-red-500">밴드를 삭제하지 못했습니다. 다시 시도해주세요.</p>
+        )}
         <AlertDialogFooter>
           <AlertDialogCancel>취소</AlertDialogCancel>
           <Button
