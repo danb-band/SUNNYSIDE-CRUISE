@@ -27,17 +27,11 @@ it("useRsvpHandlers는 처리하는 동안 다시 누르면 무시한다", async
   vi.mocked(toggleRsvpAction).mockReturnValue(response.promise);
   const { result } = renderInOrg(() => useRsvpHandlers("event"));
 
-  let first!: Promise<void>;
-  await act(async () => {
-    first = result.current.handleToggle();
-  });
+  act(() => result.current.handleToggle());
   await waitFor(() => expect(result.current.isLoading).toBe(true));
-  await act(() => result.current.handleToggle());
+  act(() => result.current.handleToggle());
   expect(vi.mocked(toggleRsvpAction).mock.calls).toEqual([["event", ORG]]);
 
-  await act(async () => {
-    response.resolve({ status: "ATTENDING" });
-    await first;
-  });
+  await act(async () => response.resolve({ status: "ATTENDING" }));
   await waitFor(() => expect(result.current.isLoading).toBe(false));
 });
