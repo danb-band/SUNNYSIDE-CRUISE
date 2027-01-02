@@ -9,7 +9,7 @@ import { useRealtimeEventSongSync } from "@/features/eventSong/hooks/useRealtime
 export function EventSongList({ eventId }: { eventId: string }) {
   useRealtimeEventSongSync(eventId);
   const { data: eventSongs = [] } = useSongsByEvent(eventId);
-  const { mutate: remove, isPending } = useRemoveEventSong(eventId);
+  const { mutate: remove, isPending, isError } = useRemoveEventSong(eventId);
 
   return (
     <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-700">
@@ -44,6 +44,9 @@ export function EventSongList({ eventId }: { eventId: string }) {
             </li>
           ))}
         </ul>
+      )}
+      {isError && (
+        <p className="mt-1 text-xs text-red-500">곡을 제거하지 못했습니다. 다시 시도해주세요.</p>
       )}
     </div>
   );

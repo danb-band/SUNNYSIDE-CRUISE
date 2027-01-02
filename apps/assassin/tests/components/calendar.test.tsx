@@ -323,25 +323,27 @@ describe("연주 곡", () => {
     expect(select("곡 선택").value).toBe("");
   });
 
-  it("[현재 동작] 참석, 곡 추가, 곡 제거에 실패해도 알려주지 않는다", async () => {
-    for (const action of [toggleRsvpAction, addSongToEventAction, removeEventSongAction]) {
-      vi.mocked(action).mockRejectedValue(new Error("fail"));
-    }
+  it("참석, 곡 추가, 곡 제거에 실패하면 알려주고, 다시 시도해 성공하면 지운다", async () => {
     client.setQueryData(rsvpKeys.byUser(ORG, "event"), null);
     await open("2026-03-10");
     await type(select("시즌 선택"), "1");
     await type(select("곡 선택"), "b");
-    const before = text();
     const errors = await unhandledRejection(async () => {
-      for (const name of ["참석 신청", "곡 추가", "곡 제거: 첫째 — 가수"]) {
+      for (const [action, name, message] of [
+        [toggleRsvpAction, "참석 신청", "변경하지 못했습니다"],
+        [removeEventSongAction, "곡 제거: 첫째 — 가수", "곡을 제거하지 못했습니다"],
+        [addSongToEventAction, "곡 추가", "곡을 추가하지 못했습니다"],
+      ] as const) {
+        vi.mocked(action).mockRejectedValueOnce(new Error("fail"));
         await click(button(name));
-        expect(text()).toBe(before);
+        expect(text()).toContain(message);
+        if (action === addSongToEventAction) expect(select("곡 선택").value).toBe("b");
+        await click(button(name));
+        expect(text()).not.toContain(message);
+        expect(action).toHaveBeenCalledTimes(2);
       }
     });
-    expect(errors).toEqual([new Error("fail")]); // 참석만 오류를 처리하지 않는다.
-    expect(toggleRsvpAction).toHaveBeenCalledOnce();
-    expect(addSongToEventAction).toHaveBeenCalledOnce();
-    expect(removeEventSongAction).toHaveBeenCalledOnce();
+    expect(errors).toEqual([]);
   });
 
   it("목록에서 바로 뺀다", async () => {

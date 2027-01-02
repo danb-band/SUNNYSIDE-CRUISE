@@ -35,7 +35,7 @@ export function EventSongAddForm({ eventId }: { eventId: string }) {
     staleTime: 1000 * 60,
   });
 
-  const { mutate: addSong, isPending } = useAddEventSong();
+  const { mutate: addSong, isPending, isError } = useAddEventSong();
 
   const handleSeasonChange = (seasonId: string) => {
     setSelectedSeasonId(seasonId);
@@ -100,6 +100,9 @@ export function EventSongAddForm({ eventId }: { eventId: string }) {
           <Plus className="h-3.5 w-3.5" />
         </Button>
       </div>
+      {isError && (
+        <p className="text-xs text-red-500">곡을 추가하지 못했습니다. 다시 시도해주세요.</p>
+      )}
     </div>
   );
 }

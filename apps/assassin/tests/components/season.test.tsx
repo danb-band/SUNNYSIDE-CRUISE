@@ -235,16 +235,28 @@ describe("시즌 수정", () => {
     expect(updateSeasonAction).not.toHaveBeenCalled();
   });
 
-  it("[현재 동작] 저장에 실패하면 알려주지 않고 입력을 원래 이름으로 되돌린다", async () => {
+  it("저장에 실패하면 알려주고 입력을 유지하며, 취소하면 안내를 지운다", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(updateSeasonAction).mockRejectedValue(new Error("fail"));
     await renderColumn();
     const before = text();
     await edit("여름");
     await press(screen.getByRole("textbox"), "Enter");
-    expect(screen.getByDisplayValue("봄 공연")).toBeTruthy();
+    expect(screen.getByDisplayValue("여름")).toBeTruthy();
+    expect(text()).toContain("시즌을 변경하지 못했습니다");
     await press(screen.getByRole("textbox"), "Escape");
     expect(text()).toBe(before);
+  });
+
+  it.each([
+    ["보관", season, "Archive season"],
+    ["보관 해제", archived, "Unarchive season"],
+  ])("%s에 실패하면 알려준다", async (_name, value, title) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(updateSeasonAction).mockRejectedValue(new Error("fail"));
+    await renderColumn(value);
+    await click(screen.getByTitle(title));
+    expect(text()).toContain("시즌을 변경하지 못했습니다");
   });
 
   it.each([
@@ -318,13 +330,15 @@ describe("시즌 추가", () => {
     }
   });
 
-  it("[현재 동작] 실패하면 입력은 유지하지만 알려주지 않는다", async () => {
+  it("실패하면 알려주고 입력을 유지하며, 취소하고 다시 열면 안내를 지운다", async () => {
     vi.mocked(createSeasonAction).mockRejectedValue(new Error("fail"));
     await type(await open(), "여름");
-    const before = text();
     await press(screen.getByRole("textbox"), "Enter");
     expect(createSeasonAction).toHaveBeenCalledOnce();
     expect(screen.getByDisplayValue("여름")).toBeTruthy();
-    expect(text()).toBe(before);
+    expect(text()).toContain("시즌을 추가하지 못했습니다");
+    await press(screen.getByRole("textbox"), "Escape");
+    await click(button("New Season"));
+    expect(text()).not.toContain("시즌을 추가하지 못했습니다");
   });
 });

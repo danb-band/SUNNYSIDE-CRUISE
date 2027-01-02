@@ -43,6 +43,7 @@ export function SeasonColumn({ season, variant = "grid" }: SeasonColumnProps) {
 
   const handleSave = async () => {
     if (editedName.trim() === "" || editedName === season.name) {
+      updateSeason.reset();
       setIsEditing(false);
       return;
     }
@@ -57,12 +58,11 @@ export function SeasonColumn({ season, variant = "grid" }: SeasonColumnProps) {
       setIsEditing(false);
     } catch (error) {
       console.error("Failed to update season name:", error);
-      // 에러 시 원래 이름으로 복구
-      setEditedName(season.name);
     }
   };
 
   const handleCancel = () => {
+    updateSeason.reset();
     setEditedName(season.name);
     setIsEditing(false);
   };
@@ -169,6 +169,11 @@ export function SeasonColumn({ season, variant = "grid" }: SeasonColumnProps) {
                   </Badge>
                 )}
               </div>
+              {updateSeason.isError && (
+                <p className="mt-2 text-xs text-red-500">
+                  시즌을 변경하지 못했습니다. 다시 시도해주세요.
+                </p>
+              )}
             </div>
             {isOwner && (
               <Button

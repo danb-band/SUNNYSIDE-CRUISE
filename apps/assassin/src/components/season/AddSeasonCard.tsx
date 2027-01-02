@@ -27,11 +27,12 @@ export function AddSeasonCard({ nextSortOrder }: AddSeasonCardProps) {
       setName("");
       setIsEditing(false);
     } catch {
-      // stay in edit mode on error
+      // 입력을 유지하고 createSeason.isError로 안내한다
     }
   };
 
   const handleCancel = () => {
+    createSeason.reset();
     setName("");
     setIsEditing(false);
   };
@@ -72,6 +73,11 @@ export function AddSeasonCard({ nextSortOrder }: AddSeasonCardProps) {
                 <X className="h-3.5 w-3.5" />
               </Button>
             </div>
+            {createSeason.isError && (
+              <p className="mt-2 text-xs text-red-500">
+                시즌을 추가하지 못했습니다. 다시 시도해주세요.
+              </p>
+            )}
           </div>
         </Card>
       </div>
