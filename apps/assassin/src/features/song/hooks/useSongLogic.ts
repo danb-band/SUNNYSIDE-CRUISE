@@ -18,44 +18,43 @@ export const useSongLogic = (seasonId: string) => {
     [songs],
   );
 
+  /** 저장할 수 없는 이유를 입력칸별로 반환한다. */
   const validateSongData = useCallback(
-    (data: SongFormData, excludeId?: string): { isValid: boolean; errors: string[] } => {
-      const errors: string[] = [];
-
-      if (isNameExists(data.name, excludeId)) {
-        errors.push(`Song name "${data.name}" already exists`);
-      }
+    (data: SongFormData, excludeId?: string) => {
+      const errors: Partial<Record<keyof SongFormData, string>> = {};
 
       const trimmedName = data.name.trim();
       if (!trimmedName) {
-        errors.push("Song name cannot be empty");
+        errors.name = "곡명을 입력해주세요.";
       } else if (trimmedName !== data.name) {
-        errors.push("Song name cannot have leading or trailing spaces");
+        errors.name = "곡명의 앞뒤 공백을 지워주세요.";
+      } else if (isNameExists(data.name, excludeId)) {
+        errors.name = "같은 시즌에 이름이 같은 곡이 있습니다.";
       }
 
       const trimmedArtist = data.artist.trim();
       if (!trimmedArtist) {
-        errors.push("Artist name cannot be empty");
+        errors.artist = "아티스트를 입력해주세요.";
       } else if (trimmedArtist !== data.artist) {
-        errors.push("Artist name cannot have leading or trailing spaces");
+        errors.artist = "아티스트의 앞뒤 공백을 지워주세요.";
       }
 
       if (Number(data.sortOrder) < 0) {
-        errors.push("Sort order must be a positive number");
+        errors.sortOrder = "순서는 0 이상이어야 합니다.";
       }
 
       // YouTube URL validation
       try {
         const url = new URL(data.youtubeUrl);
         if (!url.hostname.includes("youtube.com") && !url.hostname.includes("youtu.be")) {
-          errors.push("Invalid YouTube URL");
+          errors.youtubeUrl = "유튜브 주소를 입력해주세요.";
         }
       } catch {
-        errors.push("Invalid YouTube URL format");
+        errors.youtubeUrl = "유튜브 주소를 입력해주세요.";
       }
 
       return {
-        isValid: errors.length === 0,
+        isValid: Object.keys(errors).length === 0,
         errors,
       };
     },

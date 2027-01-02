@@ -140,26 +140,34 @@ describe("useSongLogic", () => {
   });
 
   it("올바른 곡은 통과한다", () => {
-    expect(render().validateSongData(initialData)).toEqual({ isValid: true, errors: [] });
+    expect(render().validateSongData(initialData)).toEqual({ isValid: true, errors: {} });
   });
 
   it.each([
-    ["대소문자만 다른 같은 이름", { name: "first" }, 'Song name "first" already exists'],
-    ["빈 이름", { name: " " }, "Song name cannot be empty"],
-    ["이름의 앞뒤 공백", { name: " 곡" }, "Song name cannot have leading or trailing spaces"],
-    ["빈 아티스트", { artist: "" }, "Artist name cannot be empty"],
+    [
+      "대소문자만 다른 같은 이름",
+      { name: "first" },
+      { name: "같은 시즌에 이름이 같은 곡이 있습니다." },
+    ],
+    ["빈 이름", { name: " " }, { name: "곡명을 입력해주세요." }],
+    ["이름의 앞뒤 공백", { name: " 곡" }, { name: "곡명의 앞뒤 공백을 지워주세요." }],
+    ["빈 아티스트", { artist: "" }, { artist: "아티스트를 입력해주세요." }],
     [
       "아티스트의 앞뒤 공백",
       { artist: "아티스트 " },
-      "Artist name cannot have leading or trailing spaces",
+      { artist: "아티스트의 앞뒤 공백을 지워주세요." },
     ],
-    ["음수 순서", { sortOrder: -1 }, "Sort order must be a positive number"],
-    ["유튜브가 아닌 주소", { youtubeUrl: "https://example.com" }, "Invalid YouTube URL"],
-    ["주소가 아닌 값", { youtubeUrl: "주소" }, "Invalid YouTube URL format"],
-  ])("%s은(는) 거부한다", (_name, data, error) => {
+    ["음수 순서", { sortOrder: -1 }, { sortOrder: "순서는 0 이상이어야 합니다." }],
+    [
+      "유튜브가 아닌 주소",
+      { youtubeUrl: "https://example.com" },
+      { youtubeUrl: "유튜브 주소를 입력해주세요." },
+    ],
+    ["주소가 아닌 값", { youtubeUrl: "주소" }, { youtubeUrl: "유튜브 주소를 입력해주세요." }],
+  ])("%s은(는) 거부한다", (_name, data, errors) => {
     expect(render().validateSongData({ ...initialData, ...data })).toEqual({
       isValid: false,
-      errors: [error],
+      errors,
     });
   });
 });

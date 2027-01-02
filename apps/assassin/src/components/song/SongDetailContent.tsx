@@ -109,6 +109,7 @@ export function SongDetailContent({ song, onClose }: SongDetailContentProps) {
                   placeholder="노래 제목"
                   className={inputClassName}
                 />
+                {errors.name && <p className="text-xs text-red-500">곡명을 입력해주세요.</p>}
               </div>
               <div className="space-y-1.5">
                 <label
@@ -125,6 +126,7 @@ export function SongDetailContent({ song, onClose }: SongDetailContentProps) {
                   placeholder="아티스트명"
                   className={inputClassName}
                 />
+                {errors.artist && <p className="text-xs text-red-500">아티스트를 입력해주세요.</p>}
               </div>
             </div>
 
@@ -144,6 +146,9 @@ export function SongDetailContent({ song, onClose }: SongDetailContentProps) {
                 placeholder="https://youtube.com/watch?v=..."
                 className={inputClassName}
               />
+              {errors.youtubeUrl && (
+                <p className="text-xs text-red-500">올바른 주소를 입력해주세요.</p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -163,7 +168,9 @@ export function SongDetailContent({ song, onClose }: SongDetailContentProps) {
               />
             </div>
 
-            {errors._root && <p className="text-xs text-red-500">{errors._root}</p>}
+            {errors._root && (
+              <p className="text-xs text-red-500">곡을 저장하지 못했습니다. 다시 시도해주세요.</p>
+            )}
 
             <div className="flex justify-end gap-2 pt-2">
               <Button

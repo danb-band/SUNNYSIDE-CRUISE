@@ -25,8 +25,8 @@ export function InviteAcceptClient({ invitationId, orgName }: Props) {
       try {
         const org = await acceptInvitationByIdAction(invitationId);
         router.push(`/org/${org.slug}/season`);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "오류가 발생했습니다.");
+      } catch {
+        setError("초대를 수락하지 못했습니다. 만료되었거나 취소된 초대일 수 있습니다.");
       }
     });
   };
@@ -36,8 +36,8 @@ export function InviteAcceptClient({ invitationId, orgName }: Props) {
       try {
         await cancelInvitationByInviteeAction(invitationId);
         setCancelled(true);
-      } catch (e) {
-        setError(e instanceof Error ? e.message : "오류가 발생했습니다.");
+      } catch {
+        setError("초대를 거절하지 못했습니다. 만료되었거나 취소된 초대일 수 있습니다.");
       }
     });
   };

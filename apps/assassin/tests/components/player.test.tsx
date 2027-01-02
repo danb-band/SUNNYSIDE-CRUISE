@@ -120,21 +120,24 @@ describe("파트 추가", () => {
     expect(isOpen()).toBe(false);
   });
 
-  it("[현재 동작] 고르지 않고 추가하면 개발용 영어 오류를 보여준다", async () => {
+  it("고르지 않고 추가하면 고르지 않은 항목을 알려준다", async () => {
     await open();
     await add();
-    expect(text()).toContain("Invalid option: expected one of");
+    expect(text()).toContain("악기를 선택해주세요.멤버를 선택해주세요.");
+    await click(screen.getByText("드럼"));
+    expect(text()).not.toContain("악기를 선택해주세요.");
+    expect(text()).toContain("멤버를 선택해주세요.");
     expect(isOpen()).toBe(true);
     expect(createPlayerAction).not.toHaveBeenCalled();
   });
 
-  it("서버에서 실패하면 이유를 보여주고 입력을 유지한다", async () => {
+  it("서버에서 실패하면 알려주고 입력을 유지한다", async () => {
     vi.mocked(createPlayerAction).mockRejectedValue(new Error("실패한 이유"));
     await open();
     await click(screen.getByText("드럼"));
     await select("이두리");
     await add();
-    expect(text()).toContain("실패한 이유");
+    expect(text()).toContain("연주자를 추가하지 못했습니다");
     expect(valueOf(search())).toBe("이두리");
   });
 
@@ -164,12 +167,12 @@ describe("파트 수정과 삭제", () => {
     expect(text()).toContain("김하나");
   });
 
-  it("저장하지 못하면 이유를 보여주고 입력을 유지한다", async () => {
+  it("저장하지 못하면 알려주고 입력을 유지한다", async () => {
     vi.mocked(updatePlayerAction).mockRejectedValue(new Error("실패한 이유"));
     await renderScreen(<PlayerSection songId={UUID} />);
     await edit();
     await click(iconButtons("save")[0]);
-    expect(text()).toContain("실패한 이유");
+    expect(text()).toContain("연주자를 수정하지 못했습니다");
     expect(valueOf(search())).toBe("이두리");
   });
 

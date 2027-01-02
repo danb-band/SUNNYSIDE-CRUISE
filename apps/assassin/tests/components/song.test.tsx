@@ -121,25 +121,27 @@ describe("곡 상세", () => {
     expect(updateSongAction).not.toHaveBeenCalled();
   });
 
-  // 서버 오류는 errors._root로 보여주지만 입력 오류는 보여주지 않는다.
-  it("[현재 동작] 입력이 잘못되면 저장하지 않지만 이유를 알려주지 않는다", async () => {
+  it.each([
+    ["곡명", "", "곡명을 입력해주세요."],
+    ["아티스트", "", "아티스트를 입력해주세요."],
+    ["유튜브 URL", "주소", "올바른 주소를 입력해주세요."],
+  ])("%s이(가) 잘못되면 저장하지 않고 이유를 알려준다", async (label, value, message) => {
     await renderScreen(<SongDetailContent song={song} onClose={vi.fn()} />);
     await click(iconButtons("pencil")[0]);
-    const before = text();
-    await type(screen.getByLabelText("곡명"), "");
+    await type(screen.getByLabelText(label), value);
     await click(button("저장"));
     expect(updateSongAction).not.toHaveBeenCalled();
-    expect(screen.getByLabelText("곡명")).toBeTruthy();
-    expect(text()).toBe(before);
+    expect(screen.getByLabelText(label).parentElement!.textContent).toContain(message);
   });
 
-  it("저장하지 못하면 이유를 보여주고 입력을 유지한다", async () => {
+  it("저장하지 못하면 알려주고 입력을 유지한다", async () => {
     vi.mocked(updateSongAction).mockRejectedValue(new Error("실패한 이유"));
     await renderScreen(<SongDetailContent song={song} onClose={vi.fn()} />);
     await click(iconButtons("pencil")[0]);
     await type(screen.getByLabelText("곡명"), "새 곡");
     await click(button("저장"));
-    expect(text()).toContain("실패한 이유");
+    expect(text()).toContain("곡을 저장하지 못했습니다");
+    expect(text()).not.toContain("실패한 이유");
     expect(valueOf(screen.getByLabelText("곡명"))).toBe("새 곡");
   });
 
@@ -269,12 +271,24 @@ describe("곡 추가 창", () => {
     expect(button("추가 중...").disabled).toBe(true);
   });
 
-  it("[현재 동작] 같은 이름의 곡이 있으면 추가할 수 없지만 이유를 알려주지 않는다", async () => {
+  it("입력하기 전에는 오류를 보여주지 않는다", async () => {
     await open();
-    const before = text();
-    await fill("곡");
+    expect(text()).not.toContain("입력해주세요");
+  });
+
+  it.each([
+    [/곡명/, "곡", "같은 시즌에 이름이 같은 곡이 있습니다."],
+    [/곡명/, "새 곡 ", "곡명의 앞뒤 공백을 지워주세요."],
+    [/곡명/, "", "곡명을 입력해주세요."],
+    [/아티스트/, "", "아티스트를 입력해주세요."],
+    [/유튜브/, "https://example.com", "유튜브 주소를 입력해주세요."],
+  ])("추가할 수 없으면 이유를 입력칸 아래에 보여준다: %s '%s'", async (label, value, message) => {
+    await open();
+    await fill("새 곡");
+    expect(button("추가하기").disabled).toBe(false);
+    await type(screen.getByLabelText(label), value);
     expect(button("추가하기").disabled).toBe(true);
-    expect(text()).toBe(before);
+    expect(screen.getByLabelText(label).parentElement!.textContent).toContain(message);
   });
 
   it("취소하면 창을 닫는다", async () => {

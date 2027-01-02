@@ -377,15 +377,15 @@ describe("초대 수락", () => {
     expect(linkTo("홈으로 돌아가기")).toBe("/");
   });
 
-  // 프로덕션에서는 throw한 메시지가 전달되지 않아 Next.js의 영어 안내문이 그대로 보인다.
   it.each([
     ["수락", acceptInvitationByIdAction],
     ["거절", cancelInvitationByInviteeAction],
-  ])("[현재 동작] %s에 실패하면 서버 오류의 메시지를 그대로 보여준다", async (name, action) => {
+  ])("%s에 실패하면 한국어로 안내한다", async (name, action) => {
     vi.mocked(action).mockRejectedValue(new Error("EXPIRED"));
     await open();
     await click(button(name));
-    expect(text()).toContain("EXPIRED");
+    expect(text()).toContain(`초대를 ${name}하지 못했습니다`);
+    expect(text()).not.toContain("EXPIRED");
     expect(router.push).not.toHaveBeenCalled();
   });
 });

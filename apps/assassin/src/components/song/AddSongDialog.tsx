@@ -34,10 +34,11 @@ interface FormFieldProps {
   htmlFor: string;
   required?: boolean;
   icon: React.ReactNode;
+  error?: string | false;
   children: React.ReactNode;
 }
 
-function FormField({ label, htmlFor, required, icon, children }: FormFieldProps) {
+function FormField({ label, htmlFor, required, icon, error, children }: FormFieldProps) {
   return (
     <div className="space-y-1.5">
       <label
@@ -49,6 +50,7 @@ function FormField({ label, htmlFor, required, icon, children }: FormFieldProps)
         {required && <span className="text-blue-500">*</span>}
       </label>
       {children}
+      {error && <p className="text-xs text-red-500">{error}</p>}
     </div>
   );
 }
@@ -64,6 +66,11 @@ export function AddSongDialog({ seasonId, open, onOpenChange, onSubmit }: AddSon
   });
 
   const { formData, errors } = formState;
+
+  const validation = validateSongData(formData);
+  /** 아직 입력하지 않은 칸에는 보여주지 않는다. 비운 칸은 폼의 errors로 구분한다. */
+  const getFieldError = (field: "name" | "artist" | "youtubeUrl") =>
+    !isProcessing && (formData[field] || errors[field]) && validation.errors[field];
 
   const youtubeId = extractYoutubeId(formData.youtubeUrl);
 
@@ -112,6 +119,7 @@ export function AddSongDialog({ seasonId, open, onOpenChange, onSubmit }: AddSon
                 htmlFor="name"
                 required
                 icon={<Music className="h-3.5 w-3.5" />}
+                error={getFieldError("name")}
               >
                 <Input
                   id="name"
@@ -126,6 +134,7 @@ export function AddSongDialog({ seasonId, open, onOpenChange, onSubmit }: AddSon
                 htmlFor="artist"
                 required
                 icon={<User className="h-3.5 w-3.5" />}
+                error={getFieldError("artist")}
               >
                 <Input
                   id="artist"
@@ -141,6 +150,7 @@ export function AddSongDialog({ seasonId, open, onOpenChange, onSubmit }: AddSon
               htmlFor="youtubeUrl"
               required
               icon={<Link2 className="h-3.5 w-3.5" />}
+              error={getFieldError("youtubeUrl")}
             >
               <Input
                 id="youtubeUrl"
@@ -194,7 +204,7 @@ export function AddSongDialog({ seasonId, open, onOpenChange, onSubmit }: AddSon
             <Button
               type="submit"
               size="sm"
-              disabled={!validateSongData(formData).isValid || isProcessing}
+              disabled={!validation.isValid || isProcessing}
               className="bg-blue-500 hover:bg-blue-600 text-white min-w-[90px] w-full sm:w-auto"
             >
               {isProcessing ? (
