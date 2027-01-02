@@ -37,6 +37,8 @@ export function AddSeasonCard({ nextSortOrder }: AddSeasonCardProps) {
   };
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
+    // 한글을 조합하는 중의 Enter는 글자를 확정하는 입력이다. Safari는 isComposing 대신 keyCode 229로만 알린다.
+    if (e.nativeEvent.isComposing || e.keyCode === 229) return;
     if (e.key === "Enter") handleSave();
     else if (e.key === "Escape") handleCancel();
   };
