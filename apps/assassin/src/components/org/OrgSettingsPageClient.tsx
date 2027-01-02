@@ -37,18 +37,21 @@ export function OrgSettingsPageClient({ orgSlug }: OrgSettingsPageClientProps) {
     };
   }, []);
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const nextName = name.trim();
     if (!nextName || nextName === org.name) return;
 
-    await updateOrgMutation.mutateAsync({
-      orgId: org.id,
-      data: { name: nextName },
-    });
-    setEditedName(null);
-    setSavedFeedback(true);
-    savedTimerRef.current = setTimeout(() => setSavedFeedback(false), 2000);
+    updateOrgMutation.mutate(
+      { orgId: org.id, data: { name: nextName } },
+      {
+        onSuccess: () => {
+          setEditedName(null);
+          setSavedFeedback(true);
+          savedTimerRef.current = setTimeout(() => setSavedFeedback(false), 2000);
+        },
+      },
+    );
   };
 
   return (
@@ -110,6 +113,11 @@ export function OrgSettingsPageClient({ orgSlug }: OrgSettingsPageClientProps) {
                             : "저장"}
                       </Button>
                     </div>
+                    {updateOrgMutation.isError && (
+                      <p className="text-sm text-red-500">
+                        밴드 이름을 저장하지 못했습니다. 다시 시도해주세요.
+                      </p>
+                    )}
                   </form>
                 </section>
 
